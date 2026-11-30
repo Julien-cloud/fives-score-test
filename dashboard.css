@@ -150,3 +150,8 @@ html[data-theme="dark"] .ranking-filter select[data-metric="diff"] {
   color:#9ce7ff;
   border-color:#4bbbe2;
 }
+.composition-mode-field { display:block; margin:14px 0; }
+.composition-mode-field select { margin-top:6px; }
+.composition-mode-field small { display:block; margin-top:5px; color:var(--muted); }
+.composition-mode-badge { display:inline-flex; align-items:center; gap:5px; margin-top:10px; padding:6px 9px; border-radius:999px; background:#edf6ef; color:#14633e; font-size:12px; font-weight:800; }
+.create-composed-match { display:block; margin:16px auto 0; }

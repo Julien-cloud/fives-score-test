@@ -30,6 +30,7 @@ create table public.matches (
   score_b int not null default 0 check (score_b >= 0),
   youtube_url text,
   prediction_a smallint check (prediction_a is null or prediction_a between 0 and 100),
+  composition_mode text check (composition_mode is null or composition_mode in ('fair','human','rotation','random','manual')),
   created_at timestamptz not null default now()
 );
 create table public.participations (
