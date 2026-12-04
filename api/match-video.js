@@ -1,9 +1,22 @@
 const { createHash, timingSafeEqual } = require('node:crypto');
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const attempts = new Map();
 
 function digest(value) {
   return createHash('sha256').update(value).digest();
+}
+
+function withinRateLimit(req, res) {
+  const now = Date.now(), ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim(), key = `match-video:${ip}`;
+  let entry = attempts.get(key);
+  if (!entry || entry.until <= now) entry = { count: 0, until: now + 60_000 };
+  entry.count += 1;
+  attempts.set(key, entry);
+  if (entry.count <= 10) return true;
+  res.setHeader('Retry-After', String(Math.ceil((entry.until - now) / 1000)));
+  res.status(429).json({ error: 'Trop de requêtes.' });
+  return false;
 }
 
 module.exports = async function matchVideo(req, res) {
@@ -11,6 +24,10 @@ module.exports = async function matchVideo(req, res) {
   if (req.method !== 'PUT') {
     res.setHeader('Allow', 'PUT');
     return res.status(405).json({ error: 'Méthode non autorisée.' });
+  }
+  if (!withinRateLimit(req, res)) return;
+  if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json') || Number(req.headers['content-length'] || 0) > 2048) {
+    return res.status(400).json({ error: 'Requête invalide.' });
   }
 
   const {

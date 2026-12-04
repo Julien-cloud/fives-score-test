@@ -931,7 +931,7 @@ async function addSpotifyTrack(id){
 }
 async function connectSpotify(){
   try{
-    let response=await spotifyFetch('/api/spotify/connect',{method:'POST'}),payload=await response.json();
+    let response=await spotifyFetch('/api/spotify/connect',{method:'POST',body:'{}'}),payload=await response.json();
     if(!response.ok)throw new Error(payload.error||'Connexion Spotify indisponible.');
     window.location.assign(payload.url);
   }catch(error){toast(error.message||'Connexion Spotify indisponible.')}
@@ -1117,7 +1117,7 @@ async function saveMatchStrategy(){
   let title=$('#strategyProposalTitle').value.trim()||`Plan de ${labelForName(draft.author)}`,note=$('#strategyProposalNote').value.trim(),strategistId=strategyPlayerId(match,draft.author),record={match_id:match.id,strategist_id:strategistId,team:draft.team,title,formation:draft.positions,note};
   $('#strategySaveBtn').disabled=true;
   try{
-    if(cloud){let saved=await db.from('match_strategies').insert(record).select('id,team,title,note,formation,created_at,strategist_id,strategist:players!match_strategies_strategist_id_fkey(name,last_name)').single();if(saved.error)throw saved.error;draft.strategies.unshift(saved.data);match.strategies=draft.strategies}else{let saved={...record,id:crypto.randomUUID(),created_at:new Date().toISOString(),strategist:player(draft.author)};match.strategies??=[];match.strategies.unshift(saved);draft.strategies=match.strategies}
+    if(cloud){let response=await fetch('/api/match-strategy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}),payload=await response.json();if(!response.ok)throw new Error(payload.error||'Impossible de partager cette stratégie.');let saved={...payload.strategy,strategist:player(draft.author)};draft.strategies.unshift(saved);match.strategies=draft.strategies}else{let saved={...record,id:crypto.randomUUID(),created_at:new Date().toISOString(),strategist:player(draft.author)};match.strategies??=[];match.strategies.unshift(saved);draft.strategies=match.strategies}
     $('#strategyProposalTitle').value=`Plan de ${labelForName(draft.author)}`;$('#strategyProposalNote').value='';draft.positions=emptyStrategyPositions();renderStrategyBoard();renderStrategyProposals();toast('Stratégie partagée avec la Team '+draft.team+'.');
   }catch(error){toast(error.message||'Impossible de partager cette stratégie.')}finally{$('#strategySaveBtn').disabled=false}
 }
