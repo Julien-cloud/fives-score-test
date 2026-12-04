@@ -1121,17 +1121,8 @@ async function saveMatchStrategy(){
     $('#strategyProposalTitle').value=`Plan de ${labelForName(draft.author)}`;$('#strategyProposalNote').value='';draft.positions=emptyStrategyPositions();renderStrategyBoard();renderStrategyProposals();toast('Stratégie partagée avec la Team '+draft.team+'.');
   }catch(error){toast(error.message||'Impossible de partager cette stratégie.')}finally{$('#strategySaveBtn').disabled=false}
 }
-const renderMatchCardWithStrategy=renderMatchCard;
-renderMatchCard=function(match){
-  let card=renderMatchCardWithStrategy(match);
-  if(match.result!=='P')return card;
-  let template=document.createElement('template');template.innerHTML=card;
-  if(template.content.querySelector('.strategy-match-btn'))return card;
-  let button=document.createElement('button'),actions=template.content.querySelector('.upcoming-edit-actions'),article=template.content.querySelector('.upcoming-match');
-  button.type='button';button.className='secondary compact strategy-match-btn';button.textContent='🧠 Stratégie';
-  (actions||article)?.append(button);return template.innerHTML;
-};
-$('#matchList').addEventListener('click',event=>{let button=event.target.closest('.strategy-match-btn');if(!button)return;let card=button.closest('[data-match-id]'),match=data.matches.find(item=>item.id===card?.dataset.matchId);if(!match)return;event.preventDefault();event.stopImmediatePropagation();openMatchStrategy(match)},true);
+// Les stratégies restent disponibles dans l'environnement de test, mais ne sont
+// volontairement pas exposées dans l'interface de production.
 $('#settingsBtn').addEventListener('click',()=>{let setting=$('#composerAccessSetting'),toggle=$('#composerAccessToggle');setting.hidden=!admin(false);toggle.checked=appSettings.composer_for_visitors===true;toggle.onchange=async event=>{let value=event.target.checked;if(cloud){let result=await db.from('app_settings').update({composer_for_visitors:value,updated_at:new Date().toISOString()}).eq('id','global');if(result.error){event.target.checked=!value;return toast(result.error.message)}}appSettings.composer_for_visitors=value;updateComposerAccess();toast(value?'Composer ouvert aux visiteurs.':'Composer réservé aux administrateurs.')}});
 const compositionModeMeta={fair:['⚖️','Impartial'],human:['🌶️','Audacieux'],rotation:['🔄','Rotation'],random:['🎲','Aléatoire'],manual:['✋','Manuel']};
 const compositionModeLabel=mode=>compositionModeMeta[mode]?.[1]||'Non renseigné';
