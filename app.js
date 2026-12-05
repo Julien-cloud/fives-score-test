@@ -1166,7 +1166,7 @@ const editMatchWithCompositionMode=editMatch;
 editMatch=function(match){editMatchWithCompositionMode(match);$('#matchCompositionMode').value=match.compositionMode||''};
 
 const renderMatchCardWithCompositionMode=renderMatchCard;
-renderMatchCard=function(match){let card=renderMatchCardWithCompositionMode(match),badge=compositionModeBadge(match.compositionMode);if(!badge)return card;let template=document.createElement('template');template.innerHTML=card;let target=template.content.querySelector('.match-outcome')||template.content.querySelector('.match-odds');target?.insertAdjacentHTML('beforeend',badge);return template.innerHTML};
+renderMatchCard=function(match){let card=renderMatchCardWithCompositionMode(match),badge=compositionModeBadge(match.compositionMode);if(!badge)return card;let template=document.createElement('template');template.innerHTML=card;let bar=template.content.querySelector('.prediction-bar, .match-odds > i'),target=template.content.querySelector('.match-prediction-history, .match-odds');if(bar)bar.insertAdjacentHTML('beforebegin',badge);else target?.insertAdjacentHTML('beforeend',badge);return template.innerHTML};
 
 const showTeamsWithCompositionMode=showTeams;
 showTeams=function(teams){latestGeneratedComposition={mode:composeMode,A:[...teams.A],B:[...teams.B]};showTeamsWithCompositionMode(teams);if(admin(false))$('#builderResult').insertAdjacentHTML('beforeend','<button class="secondary create-composed-match" type="button">📅 Créer le match à venir</button>')};
