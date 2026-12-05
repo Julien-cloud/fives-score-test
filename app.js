@@ -1330,16 +1330,29 @@ drawMatch = function() {
   matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
   drawMatchBeforeSuggestions();
   const automatic = automaticMatchComposition();
-  $('#matchAutoComposition').hidden = !automatic;
+  $('#matchAutoComposition').hidden = false;
+  $('#suggestMatchTeams').hidden = !automatic;
+  $('[data-match-mode]').forEach(button => {
+    const active = button.dataset.matchMode === ($('#matchCompositionMode').value || 'manual');
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   const sheet = $('#matchCompositionSheet');
   sheet.innerHTML = '';
   matchDraft.sheet.forEach(name => sheet.append(chip(name, 'match', 'sheet')));
   $('#matchSheetCount').textContent = matchDraft.sheet.length;
-  if (automatic) {
+  {
     $('#matchPool').querySelectorAll('[data-name]').forEach(element => {
       if (matchDraft.sheet.includes(element.dataset.name)) element.remove();
     });
     $('#availableCount').textContent = $('#matchPool').querySelectorAll('[data-name]').length;
+  }
+  const prediction = $('#matchCompositionPrediction');
+  prediction.hidden = !matchDraft.A.length || !matchDraft.B.length;
+  if (!prediction.hidden) {
+    const chance = probability(matchDraft.A, matchDraft.B);
+    prediction.setAttribute('style', predictionColorStyle({shirtA:$('#shirtA').value, shirtB:$('#shirtB').value}));
+    prediction.innerHTML = `<div class="odds-head"><span>Team A · ${shown(chance, '%')}</span><span>Team B · ${shown(100 - chance, '%')}</span></div><div class="odds-bar"><i style="width:${mystery() ? 50 : chance}%"></i></div>`;
   }
   $('#matchCompositionSuggestion').textContent = automatic && matchDraft.A.length && matchDraft.B.length
     ? 'Proposition prête · tu peux la régénérer avant de l’enregistrer.' : '';
@@ -1347,8 +1360,15 @@ drawMatch = function() {
 const moveMatchBeforeSuggestions = moveMatch;
 moveMatch = function(name, destination) {
   if (!automaticMatchComposition()) {
+    if (destination === 'sheet') {
+      matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
+      if (!matchDraft.sheet.includes(name)) matchDraft.sheet.push(name);
+      drawMatch();
+      return;
+    }
     moveMatchBeforeSuggestions(name, destination);
-    matchDraft.sheet = [...new Set([...matchDraft.A, ...matchDraft.B])];
+    matchDraft.sheet = [...new Set([...(matchDraft.sheet || []).filter(item => item !== name), ...matchDraft.A, ...matchDraft.B])];
+    drawMatch();
     return;
   }
   matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
@@ -1361,8 +1381,12 @@ moveMatch = function(name, destination) {
 const chipBeforeMatchSuggestions = chip;
 chip = function(name, context, zone) {
   const button = chipBeforeMatchSuggestions(name, context, zone);
-  if (context === 'match' && automaticMatchComposition()) {
-    button.onclick = () => moveMatch(name, zone === 'pool' ? 'sheet' : 'pool');
+  if (context === 'match') {
+    button.onclick = () => {
+      if (zone === 'pool') return moveMatch(name, 'sheet');
+      if (zone === 'sheet' && !automaticMatchComposition()) return moveMatch(name, matchDraft.A.length <= matchDraft.B.length ? 'A' : 'B');
+      moveMatch(name, 'pool');
+    };
   }
   return button;
 };
@@ -1408,6 +1432,11 @@ updateMatchAction = function() {
 };
 const validMatchSetupBeforeSuggestions = validMatchSetup;
 validMatchSetup = function() {
+  const assigned = new Set([...matchDraft.A, ...matchDraft.B]);
+  if ((matchDraft.sheet || []).some(name => !assigned.has(name))) {
+    toast('Répartis tous les joueurs de la feuille de match dans les deux équipes.');
+    return false;
+  }
   if (automaticMatchComposition() && (!matchDraft.A.length || !matchDraft.B.length)) {
     toast('Propose les équipes à partir de la feuille de match avant d’enregistrer.');
     return false;
@@ -1417,3 +1446,13 @@ validMatchSetup = function() {
 bindZones('#matchCompositionSheet', 'match', moveMatch);
 
 bindZones('#matchDialog [data-match-zone]', 'match', moveMatch);
+
+$$('[data-match-mode]').forEach(button => {
+  button.onclick = () => {
+    $('#matchCompositionMode').value = button.dataset.matchMode;
+    $('#matchCompositionMode').onchange();
+  };
+});
+$('#shirtPicker').addEventListener('click', event => {
+  if (event.target.closest('[data-shirt-value]')) drawMatch();
+});

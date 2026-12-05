@@ -37,3 +37,6 @@
 #matchAutoComposition { margin:16px 0; }
 #matchAutoComposition[hidden] { display:none; }
 #matchCompositionSheet { margin:8px 0 12px; }
+
+#matchCompositionPrediction[hidden], #suggestMatchTeams[hidden] { display:none; }
+#matchCompositionPrediction { margin:12px 0; }
