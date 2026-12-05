@@ -145,3 +145,10 @@
 [data-theme="dark"] .coach-page .coach-category.speed .coach-category-head>span { background: var(--dark-amber); }
 [data-theme="dark"] .coach-page .coach-category.accuracy .coach-category-head>span { background: var(--dark-blue); }
 [data-theme="dark"] .coach-page .coach-category.finishing .coach-category-head>span { background: var(--dark-red); }
+
+html[data-theme="dark"] .home-upcoming-team[style] {
+  background:color-mix(in srgb,var(--shirt-color) 28%,#15232e);
+  border-color:color-mix(in srgb,var(--shirt-color) 65%,#8c9ca8);
+  border-left-color:var(--shirt-color);
+  color:#edf4fa;
+}
