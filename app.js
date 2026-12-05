@@ -1332,7 +1332,7 @@ drawMatch = function() {
   const automatic = automaticMatchComposition();
   $('#matchAutoComposition').hidden = false;
   $('#suggestMatchTeams').hidden = !automatic;
-  $('[data-match-mode]').forEach(button => {
+  $$('[data-match-mode]').forEach(button => {
     const active = button.dataset.matchMode === ($('#matchCompositionMode').value || 'manual');
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
@@ -1447,7 +1447,7 @@ bindZones('#matchCompositionSheet', 'match', moveMatch);
 
 bindZones('#matchDialog [data-match-zone]', 'match', moveMatch);
 
-$$('[data-match-mode]').forEach(button => {
+$$$('[data-match-mode]').forEach(button => {
   button.onclick = () => {
     $('#matchCompositionMode').value = button.dataset.matchMode;
     $('#matchCompositionMode').onchange();
