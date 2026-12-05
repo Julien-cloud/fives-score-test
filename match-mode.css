@@ -49,3 +49,12 @@
 .match-contribution-row label { font-size:11px; }
 .match-contribution-row input { width:100%; min-width:0; }
 @media(max-width:700px) { .match-contributions { grid-template-columns:1fr; } }
+.modal #toast, dialog #toast, body > #toast {
+  z-index: 10000;
+  max-width: min(440px, calc(100vw - 32px));
+  width: max-content;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
