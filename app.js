@@ -275,7 +275,26 @@ $('#confirmGoalBtn').onclick=async()=>{if(!pendingLiveGoal)return;let {team,name
 document.addEventListener('click',async e=>{if(!e.target.closest('#skipAssistBtn')||!pendingLiveGoal)return;let {team,name}=pendingLiveGoal;closeDialog($('#goalAssistDialog'));pendingLiveGoal=null;await liveGoal(team,name)});
 function roundRect(ctx,x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
 function canvasText(ctx,text,x,y,size,color='#152331',weight=600,align='left'){ctx.font=`${weight} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(text,x,y)}
-function drawShareTeam(ctx,match,names,side,x,y,w){let color=side==='A'?'#e2534b':'#367bd3',light=side==='A'?'#fff1ef':'#edf4ff';roundRect(ctx,x,y,w,610,28,light);canvasText(ctx,`TEAM ${side}`,x+34,y+45,24,color,900);let score=side==='A'?match.scoreA:match.scoreB;canvasText(ctx,String(score),x+w-35,y+46,42,color,900,'right');names.forEach((name,index)=>{let p=player(name)||{name},rowY=y+112+index*92,g=+match.goals?.[name]||0,a=+match.assists?.[name]||0;canvasText(ctx,playerLabel(p),x+34,rowY-12,22,'#152331',800);canvasText(ctx,positionLabel(p.position),x+34,rowY+18,15,'#6c7885',600);canvasText(ctx,`${g} ⚽ · ${a} 🎯`,x+w-30,rowY,18,color,800,'right')})}
+function drawShareTeam(ctx, match, names, side, x, y, w) {
+  const color = side === 'A' ? '#e2534b' : '#367bd3';
+  const light = side === 'A' ? '#fff1ef' : '#edf4ff';
+  const guests = Object.entries(match.externalPlayers || {});
+  const participants = [...new Set([...names, ...guests.filter(([, guest]) => guest.team === side).map(([key]) => key)])];
+  roundRect(ctx, x, y, w, 610, 28, light);
+  canvasText(ctx, `TEAM ${side}`, x + 34, y + 45, 24, color, 900);
+  canvasText(ctx, String(side === 'A' ? match.scoreA : match.scoreB), x + w - 35, y + 46, 42, color, 900, 'right');
+  const rowHeight = Math.min(92, 500 / Math.max(participants.length, 1));
+  participants.forEach((name, index) => {
+    const guest = match.externalPlayers?.[name];
+    const participant = guest || player(name) || {name};
+    const rowY = y + 100 + index * rowHeight;
+    const goals = +(match.goals?.[name] ?? guest?.goals) || 0;
+    const assists = +(match.assists?.[name] ?? guest?.assists) || 0;
+    canvasText(ctx, playerLabel(participant), x + 34, rowY - 8, 22, '#152331', 800);
+    canvasText(ctx, guest || participant.external ? 'Joueur externe' : positionLabel(participant.position), x + 34, rowY + 18, 15, '#6c7885', 600);
+    canvasText(ctx, `${goals} ⚽ · ${assists} 🎯`, x + w - 30, rowY, 18, color, 800, 'right');
+  });
+}
 async function createMatchShareImage(match){await document.fonts?.ready;let canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;let ctx=canvas.getContext('2d'),gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,'#0b5137');gradient.addColorStop(1,'#087453');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350);canvasText(ctx,'FIVES LEAGUE',60,65,23,'#c5f15a',900);canvasText(ctx,new Date(match.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).toUpperCase(),1020,65,18,'#d7e4dc',700,'right');canvasText(ctx,'RÉSUMÉ DU MATCH',540,135,18,'#b8d3c5',800,'center');canvasText(ctx,`${match.scoreA}  —  ${match.scoreB}`,540,205,72,'#fff',900,'center');canvasText(ctx,match.result==='N'?'MATCH NUL':`VICTOIRE TEAM ${match.result}`,540,267,22,match.result==='A'?'#ffaaa4':match.result==='B'?'#a8ccfa':'#e1ebe5',900,'center');drawShareTeam(ctx,match,match.a,'A',50,320,475);drawShareTeam(ctx,match,match.b,'B',555,320,475);let chance=storedPrediction(match);roundRect(ctx,50,960,980,128,24,'#063d2a');canvasText(ctx,'PRONOSTIC INITIAL',82,994,16,'#b8d3c5',900);if(chance==null)canvasText(ctx,'Non enregistré',998,994,17,'#fff',700,'right');else{canvasText(ctx,`Team A ${chance} %`,82,1043,20,'#ffaaa4',800);canvasText(ctx,`Team B ${100-chance} %`,998,1043,20,'#a8ccfa',800,'right');roundRect(ctx,82,1064,916,10,5,'#315f4e');roundRect(ctx,82,1064,916*chance/100,10,5,'#e2534b');roundRect(ctx,82+916*chance/100,1064,916*(100-chance)/100,10,5,'#367bd3')}roundRect(ctx,50,1112,980,120,24,'#fff');canvasText(ctx,'⭐ HOMME DU MATCH',82,1146,16,'#718078',900);canvasText(ctx,labelForName(match.motm)||'—',82,1190,27,'#15251f',900);canvasText(ctx,'Buts et passes décisives issus de la feuille de match',540,1295,15,'#d7e4dc',600,'center');return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("L'image n'a pas pu être générée.")),'image/png'))}
 async function shareMatchImage(match){if(!admin())return;toast("Création de l'image…");try{let blob=await createMatchShareImage(match),file=new File([blob],`fives-${match.date}-team-a-${match.scoreA}-${match.scoreB}-team-b.png`,{type:'image/png'});if(navigator.canShare?.({files:[file]})){await navigator.share({title:'Résultat du Five',text:`Team A ${match.scoreA} - ${match.scoreB} Team B`,files:[file]});toast('Résumé partagé !')}else{let url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast("Image téléchargée : tu peux l'envoyer sur WhatsApp.")}}catch(error){if(error.name!=='AbortError')toast(error.message||'Partage impossible.')}}
 async function openProfile(name){let p=player(name),s=stats().find(x=>x.name===name),{best,worst}=teammateAssociations(name),chance=clamp(Math.round(35+strength(name)*.3),35,65),history=[...data.matches].filter(x=>x.result!=='P'&&(x.a.includes(name)||x.b.includes(name))).sort((a,b)=>b.date.localeCompare(a.date));
@@ -1174,7 +1193,7 @@ cloudLoad=async function(){
   if(query.error){externalReady=false;console.warn('Joueurs externes indisponibles :',query.error.message);render();return}
   externalReady=true;
   data.matches.forEach(match=>match.externalPlayers={});
-  (query.data||[]).forEach(row=>{let match=data.matches.find(item=>item.id===row.match_id);if(!match)return;let key=`external:${row.id}`,guest=externalStub(row.name,key,row.id);externalPlayers.set(key,guest);match.externalPlayers[key]={...guest,goals:+row.goals||0,assists:+row.assists||0};(row.team==='A'?match.a:match.b).push(key);match.goals[key]=+row.goals||0;match.assists[key]=+row.assists||0});
+  (query.data||[]).forEach(row=>{let match=data.matches.find(item=>item.id===row.match_id);if(!match)return;let key=`external:${row.id}`,guest=externalStub(row.name,key,row.id);externalPlayers.set(key,guest);match.externalPlayers[key]={...guest,team:row.team,goals:+row.goals||0,assists:+row.assists||0};(row.team==='A'?match.a:match.b).push(key);match.goals[key]=+row.goals||0;match.assists[key]=+row.assists||0});
   render();
 };
 
