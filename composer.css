@@ -29,3 +29,7 @@
 .teammate-chart-track span { display: block; height: 100%; border-radius: inherit; background: #2ca678; }
 
 .match-prediction-history > .composition-mode-badge, .match-odds > .composition-mode-badge { display:flex; justify-content:center; width:100%; box-sizing:border-box; margin:10px 0 0; }
+
+.prediction-bar, .match-odds > i { background:linear-gradient(90deg,var(--prediction-a,#e2534b) 0 var(--team-a),var(--prediction-b,#367bd3) var(--team-a) 100%); box-shadow:0 0 0 1px #8886; }
+.odds-bar { background:var(--prediction-b,#367bd3); box-shadow:0 0 0 1px #8886; }
+.odds-bar i { background:var(--prediction-a,#e2534b); }
