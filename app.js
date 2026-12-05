@@ -1308,7 +1308,7 @@ drawMatch = function() { drawMatchBeforeContributions(); drawMatchContributions(
 const saveMatchWithContributions = saveMatch;
 let savingMatchContributions = false;
 saveMatch = async function(upcoming = false) {
-  if (!admin() || savingMatchContributions) return;
+  if (!admin() || savingMatchContributions || !validMatchSetup()) return;
   savingMatchContributions = true;
   $('#saveMatchBtn').disabled = $('#saveUpcomingBtn').disabled = true;
   try {
@@ -1321,3 +1321,99 @@ saveMatch = async function(upcoming = false) {
     $('#saveMatchBtn').disabled = $('#saveUpcomingBtn').disabled = false;
   }
 };
+
+function automaticMatchComposition() {
+  return ['fair', 'human', 'rotation', 'random'].includes($('#matchCompositionMode').value);
+}
+const drawMatchBeforeSuggestions = drawMatch;
+drawMatch = function() {
+  matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
+  drawMatchBeforeSuggestions();
+  const automatic = automaticMatchComposition();
+  $('#matchAutoComposition').hidden = !automatic;
+  const sheet = $('#matchCompositionSheet');
+  sheet.innerHTML = '';
+  matchDraft.sheet.forEach(name => sheet.append(chip(name, 'match', 'sheet')));
+  $('#matchSheetCount').textContent = matchDraft.sheet.length;
+  if (automatic) {
+    $('#matchPool').querySelectorAll('[data-name]').forEach(element => {
+      if (matchDraft.sheet.includes(element.dataset.name)) element.remove();
+    });
+    $('#availableCount').textContent = $('#matchPool').querySelectorAll('[data-name]').length;
+  }
+  $('#matchCompositionSuggestion').textContent = automatic && matchDraft.A.length && matchDraft.B.length
+    ? 'Proposition prête · tu peux la régénérer avant de l’enregistrer.' : '';
+};
+const moveMatchBeforeSuggestions = moveMatch;
+moveMatch = function(name, destination) {
+  if (!automaticMatchComposition()) {
+    moveMatchBeforeSuggestions(name, destination);
+    matchDraft.sheet = [...new Set([...matchDraft.A, ...matchDraft.B])];
+    return;
+  }
+  matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
+  matchDraft.sheet = matchDraft.sheet.filter(item => item !== name);
+  if (destination !== 'pool') matchDraft.sheet.push(name);
+  matchDraft.A = [];
+  matchDraft.B = [];
+  drawMatch();
+};
+const chipBeforeMatchSuggestions = chip;
+chip = function(name, context, zone) {
+  const button = chipBeforeMatchSuggestions(name, context, zone);
+  if (context === 'match' && automaticMatchComposition()) {
+    button.onclick = () => moveMatch(name, zone === 'pool' ? 'sheet' : 'pool');
+  }
+  return button;
+};
+$('#matchCompositionMode').onchange = () => {
+  matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
+  if (!automaticMatchComposition()) {
+    const assigned = new Set([...matchDraft.A, ...matchDraft.B]);
+    for (const name of matchDraft.sheet) {
+      if (!assigned.has(name)) (matchDraft.A.length <= matchDraft.B.length ? matchDraft.A : matchDraft.B).push(name);
+    }
+  } else {
+    matchDraft.sheet = [...new Set([...matchDraft.A, ...matchDraft.B, ...matchDraft.sheet])];
+    matchDraft.A = [];
+    matchDraft.B = [];
+  }
+  drawMatch();
+};
+$('#suggestMatchTeams').onclick = () => {
+  const names = matchDraft.sheet || [];
+  if (names.length < 2 || names.length % 2) return toast('Choisis un nombre pair de participants, avec au moins deux joueurs.');
+  const generate = {fair, human, rotation:rotationTeams, random}[$('#matchCompositionMode').value];
+  if (!generate) return;
+  const teams = generate(names);
+  matchDraft.A = [...teams.A];
+  matchDraft.B = [...teams.B];
+  drawMatch();
+};
+const resetMatchBeforeSuggestions = resetMatch;
+resetMatch = function() {
+  resetMatchBeforeSuggestions();
+  $('#matchCompositionMode').value = 'fair';
+  matchDraft.sheet = [];
+  drawMatch();
+  updateMatchAction();
+};
+const updateMatchActionBeforeSuggestions = updateMatchAction;
+updateMatchAction = function() {
+  updateMatchActionBeforeSuggestions();
+  if (!editingMatchId) {
+    $('#saveUpcomingBtn').hidden = false;
+    $('#saveUpcomingBtn').textContent = 'Enregistrer le match à venir';
+  }
+};
+const validMatchSetupBeforeSuggestions = validMatchSetup;
+validMatchSetup = function() {
+  if (automaticMatchComposition() && (!matchDraft.A.length || !matchDraft.B.length)) {
+    toast('Propose les équipes à partir de la feuille de match avant d’enregistrer.');
+    return false;
+  }
+  return validMatchSetupBeforeSuggestions();
+};
+bindZones('#matchCompositionSheet', 'match', moveMatch);
+
+bindZones('#matchDialog [data-match-zone]', 'match', moveMatch);

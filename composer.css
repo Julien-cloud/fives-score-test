@@ -33,3 +33,7 @@
 .match .prediction-bar, .match .match-odds > i { background:linear-gradient(90deg,var(--prediction-a,#e2534b) 0 var(--team-a),var(--prediction-b,#367bd3) var(--team-a) 100%); box-shadow:0 0 0 1px #8886; }
 .odds-bar { background:var(--prediction-b,#367bd3); box-shadow:0 0 0 1px #8886; }
 .odds-bar i { background:var(--prediction-a,#e2534b); }
+
+#matchAutoComposition { margin:16px 0; }
+#matchAutoComposition[hidden] { display:none; }
+#matchCompositionSheet { margin:8px 0 12px; }
