@@ -27,3 +27,5 @@
 .teammate-chart-item small { color: var(--muted); }
 .teammate-chart-track { height: 7px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .teammate-chart-track span { display: block; height: 100%; border-radius: inherit; background: #2ca678; }
+
+.match-prediction-history > .composition-mode-badge, .match-odds > .composition-mode-badge { display:flex; justify-content:center; width:100%; box-sizing:border-box; margin:10px 0 0; }
