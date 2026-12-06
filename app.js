@@ -541,25 +541,27 @@ function rotationTeams(names) {
     }
   });
 
+  // Compare les durées les plus longues avant toute durée plus récente.
+  const priorities = [...new Set([...pairScores.values()].map(days => days ?? Infinity))]
+    .sort((a, b) => b - a);
+  const priorityIndex = new Map(priorities.map((days, index) => [days, index]));
   let best;
   for (const candidate of candidateTeams(names)) {
-    let neverTogether = 0;
-    let daysApart = 0;
+    const counts = priorities.map(() => 0);
     for (const team of [candidate.A, candidate.B]) {
       team.forEach((first, index) => {
         for (const second of team.slice(index + 1)) {
-          const days = pairScores.get(JSON.stringify([first, second].sort()));
-          if (days === null) neverTogether++;
-          else daysApart += days;
+          const days = pairScores.get(JSON.stringify([first, second].sort())) ?? Infinity;
+          counts[priorityIndex.get(days)]++;
         }
       });
     }
     const ratingTotal = team => team.reduce((sum, name) => sum + ratings[name], 0);
     const gap = Math.abs(ratingTotal(candidate.A) - ratingTotal(candidate.B));
-    if (!best || neverTogether > best.neverTogether ||
-      (neverTogether === best.neverTogether && (daysApart > best.daysApart ||
-        (daysApart === best.daysApart && gap < best.gap)))) {
-      best = {candidate, neverTogether, daysApart, gap};
+    const difference = best ? counts.findIndex((count, index) => count !== best.counts[index]) : -1;
+    const higherPriority = best && difference >= 0 && counts[difference] > best.counts[difference];
+    if (!best || higherPriority || (difference === -1 && gap < best.gap)) {
+      best = {candidate, counts, gap};
     }
   }
   return best.candidate;
