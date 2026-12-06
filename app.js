@@ -543,10 +543,14 @@ function rotationTeams(names) {
   const together = (candidate, pair) => [candidate.A, candidate.B]
     .some(team => team.includes(pair.first) && team.includes(pair.second));
   const candidates = candidateTeams(names);
-  // Une association inédite est prioritaire dès qu'elle est réalisable.
-  const withNewPair = candidates.filter(candidate => neverTogether.some(pair => together(candidate, pair)));
-  let eligible = withNewPair.length ? withNewPair : candidates;
-  // Le binôme historique le plus ancien est imposé si les deux contraintes sont compatibles.
+  // Maximiser d'abord les associations inédites, avant toute autre considération.
+  const scored = candidates.map(candidate => ({
+    candidate,
+    newPairs: neverTogether.filter(pair => together(candidate, pair)).length
+  }));
+  const maximumNewPairs = scored.reduce((maximum, item) => Math.max(maximum, item.newPairs), 0);
+  let eligible = scored.filter(item => item.newPairs === maximumNewPairs).map(item => item.candidate);
+  // Réunir ensuite le binôme le plus ancien tout en préservant cette priorité.
   if (oldest) {
     const withOldest = eligible.filter(candidate => together(candidate, oldest));
     if (withOldest.length) eligible = withOldest;
