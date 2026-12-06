@@ -530,41 +530,33 @@ function humanSpice(candidate,ratings){let ranked=[...candidate.A,...candidate.B
 function human(names){if(names.length<4)return random(names);let ratings=compositionRatings(names),candidates=candidateTeams(names),fairCandidate=fair(names),ceiling=fairCandidate.score+Math.max(12,fairCandidate.score*.35),flavoured=candidates.map(candidate=>({...candidate,score:balance(candidate.A,candidate.B,ratings)})).filter(candidate=>candidate.score<=ceiling);return flavoured.sort((a,b)=>humanSpice(b,ratings)-humanSpice(a,ratings)||a.score-b.score)[0]||fairCandidate}
 function rotationTeams(names) {
   const history = teammateHistory(data.matches);
-  const currentDay = Date.parse(today());
   const ratings = compositionRatings(names);
-  const pairScores = new Map();
+  const pairs = [];
   names.forEach((first, index) => {
     for (const second of names.slice(index + 1)) {
-      const key = JSON.stringify([first, second].sort());
-      const lastMatch = history.get(key);
-      pairScores.set(key, lastMatch ? Math.max(0, (currentDay - Date.parse(lastMatch.date)) / 86400000) : null);
+      const previous = history.get(JSON.stringify([first, second].sort()));
+      pairs.push({first, second, date:previous?.date || null});
     }
   });
-
-  // Compare les durées les plus longues avant toute durée plus récente.
-  const priorities = [...new Set([...pairScores.values()].map(days => days ?? -1))]
-    .sort((a, b) => b - a);
-  const priorityIndex = new Map(priorities.map((days, index) => [days, index]));
-  let best;
-  for (const candidate of candidateTeams(names)) {
-    const counts = priorities.map(() => 0);
-    for (const team of [candidate.A, candidate.B]) {
-      team.forEach((first, index) => {
-        for (const second of team.slice(index + 1)) {
-          const days = pairScores.get(JSON.stringify([first, second].sort())) ?? -1;
-          counts[priorityIndex.get(days)]++;
-        }
-      });
-    }
-    const ratingTotal = team => team.reduce((sum, name) => sum + ratings[name], 0);
-    const gap = Math.abs(ratingTotal(candidate.A) - ratingTotal(candidate.B));
-    const difference = best ? counts.findIndex((count, index) => count !== best.counts[index]) : -1;
-    const higherPriority = best && difference >= 0 && counts[difference] > best.counts[difference];
-    if (!best || higherPriority || (difference === -1 && gap < best.gap)) {
-      best = {candidate, counts, gap};
-    }
+  const neverTogether = pairs.filter(pair => !pair.date);
+  const oldest = pairs.filter(pair => pair.date).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const together = (candidate, pair) => [candidate.A, candidate.B]
+    .some(team => team.includes(pair.first) && team.includes(pair.second));
+  const candidates = candidateTeams(names);
+  // Une association inédite est prioritaire dès qu'elle est réalisable.
+  const withNewPair = candidates.filter(candidate => neverTogether.some(pair => together(candidate, pair)));
+  let eligible = withNewPair.length ? withNewPair : candidates;
+  // Le binôme historique le plus ancien est imposé si les deux contraintes sont compatibles.
+  if (oldest) {
+    const withOldest = eligible.filter(candidate => together(candidate, oldest));
+    if (withOldest.length) eligible = withOldest;
   }
-  return best.candidate;
+  let best;
+  for (const candidate of eligible) {
+    const score = balance(candidate.A, candidate.B, ratings);
+    if (!best || score < best.score) best = {...candidate, score};
+  }
+  return best || random(names);
 }
 
 function random(names){let m=shuffle(names),k=Math.ceil(m.length/2);return{A:m.slice(0,k),B:m.slice(k)}}
