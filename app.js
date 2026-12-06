@@ -1398,7 +1398,7 @@ $('#matchCompositionMode').onchange = () => {
       if (!assigned.has(name)) (matchDraft.A.length <= matchDraft.B.length ? matchDraft.A : matchDraft.B).push(name);
     }
   } else {
-    matchDraft.sheet = [...new Set([...matchDraft.A, ...matchDraft.B, ...matchDraft.sheet])];
+    matchDraft.sheet = [...new Set([...matchDraft.sheet, ...matchDraft.A, ...matchDraft.B])];
     matchDraft.A = [];
     matchDraft.B = [];
     if (matchDraft.sheet.length >= 2 && matchDraft.sheet.length % 2 === 0) {
