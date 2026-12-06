@@ -568,7 +568,7 @@ function rotationTeams(names) {
 function random(names){let m=shuffle(names),k=Math.ceil(m.length/2);return{A:m.slice(0,k),B:m.slice(k)}}
 function compositionLabel(t){let ratings=compositionRatings([...t.A,...t.B]),score=balance(t.A,t.B,ratings);if(score<12)return 'Équilibre excellent';if(score<25)return 'Équilibre solide';return 'Équilibre plus ouvert'}
 function showTeams(t){let ratings=compositionRatings([...t.A,...t.B]),p=probability(t.A,t.B),team=(label,a)=>`<article class="generated-team"><p class="eyebrow">${label}</p>${a.map(n=>`<div class="generated-player">${avatar(player(n),'mini-avatar')}<span class="generated-player-name">${esc(labelForName(n))}${player(n)?.injured?' 🏥':''}<em class="composer-position" style="--position-color:${positionMeta[player(n)?.position||'polyvalent'].color}">${positionLabel(player(n)?.position)}</em></span><small>${shown(Math.round(ratings[n]))}</small></div>`).join('')}</article>`;$('#builderResult').innerHTML=`<div class="generated-grid">${team('TEAM A',t.A)}${team('TEAM B',t.B)}<div class="odds" style="${predictionColorStyle(t)}"><div class="odds-head"><span>Team A · ${shown(p,'%')}</span><b>${compositionLabel(t)}</b><span>Team B · ${shown(100-p,'%')}</span></div><div class="odds-bar"><i style="width:${mystery()?50:p}%"></i></div><small>Calcul pondéré par la fiabilité des données, la forme, les résultats, les contributions, l’expérience et les profils de jeu.</small></div></div>`}
-$$('.mode').forEach(b=>b.onclick=()=>{composeMode=b.dataset.mode;$$('.mode').forEach(x=>x.classList.toggle('active',x===b));$('#builderResult').innerHTML='';drawComposer()});$('#generateTeamsBtn').onclick=()=>{if(composeMode==='manual'){if(!composeManual.A.length||!composeManual.B.length)return toast('Place au moins un joueur dans chaque équipe.');return showTeams({A:[...composeManual.A],B:[...composeManual.B]})}if(composeSheet.length<2)return toast('Ajoute au moins deux joueurs à la feuille de match.');showTeams(composeMode==='fair'?fair(composeSheet):composeMode==='human'?human(composeSheet):composeMode==='rotation'?rotationTeams(composeSheet):random(composeSheet))};
+$$('#composer .mode[data-mode]').forEach(b=>b.onclick=()=>{composeMode=b.dataset.mode;$$('#composer .mode[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#builderResult').innerHTML='';drawComposer()});$('#generateTeamsBtn').onclick=()=>{if(composeMode==='manual'){if(!composeManual.A.length||!composeManual.B.length)return toast('Place au moins un joueur dans chaque équipe.');return showTeams({A:[...composeManual.A],B:[...composeManual.B]})}if(composeSheet.length<2)return toast('Ajoute au moins deux joueurs à la feuille de match.');showTeams(composeMode==='fair'?fair(composeSheet):composeMode==='human'?human(composeSheet):composeMode==='rotation'?rotationTeams(composeSheet):random(composeSheet))};
 $('#resetComposerBtn').onclick=()=>{composeSheet=[];composeManual={A:[],B:[]};$('#builderResult').innerHTML='';drawComposer();toast('Tous les joueurs sont revenus sur le banc.')};
 $('#settingsBtn').onclick=()=>{let p=$('#accountPanel');p.innerHTML=cloud?(user?`<p class="muted">Connecté : <b>${esc(user.email)}</b>${admin(false)?' — administrateur':' — lecture seule'}</p><button class="primary wide" id="logoutBtn" type="button">Se déconnecter</button>`:'<label>E-mail administrateur<input id="emailInput" type="email" placeholder="prenom@email.com"></label><button class="primary wide" id="loginBtn" type="button">Recevoir mon lien administrateur</button>'):'<p class="muted">Mode de démonstration local.</p>';$('#themeToggle').checked=document.documentElement.dataset.theme==='dark';$('#mysterySetting').hidden=!admin(false);$('#mysteryToggle').checked=appSettings.mystery_mode;applyLanguage();$('#settingsDialog').showModal();$('#themeToggle').onchange=e=>{let theme=e.target.checked?'dark':'light';document.documentElement.dataset.theme=theme;localStorage.setItem('atonprime-theme',theme)};$('#mysteryToggle').onchange=async e=>{let value=e.target.checked;if(cloud){if(!settingsReady){e.target.checked=!value;return toast('Exécute d’abord la migration ATON°PRIME.')}let r=await db.from('app_settings').update({mystery_mode:value,updated_at:new Date().toISOString()}).eq('id','global');if(r.error){e.target.checked=!value;return toast(r.error.message)}}appSettings.mystery_mode=value;render();toast(value?'Mode mystère activé.':'Mode mystère désactivé.')};$('#loginBtn')?.addEventListener('click',async()=>{let email=$('#emailInput').value.trim().toLowerCase();if(!isAdminEmail(email))return toast('Cette adresse n’est pas autorisée.');let r=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+'/'}});if(r.error)return toast(r.error.message);toast('Lien administrateur envoyé.')});$('#logoutBtn')?.addEventListener('click',async()=>{await db.auth.signOut();closeDialog($('#settingsDialog'))})};
 bindZones('[data-match-zone]','match',moveMatch);bindZones('#autoSelectionBoard [data-compose-zone]','compose',moveCompose);bindZones('#manualSelectionBoard [data-compose-zone]','composeManual',moveManual);if('scrollRestoration'in history)history.scrollRestoration='manual';restoreNavigation();addEventListener('pagehide',()=>saveNavigation({scrollY:scrollY}));if(cfg())init().finally(restoreScrollPosition);else{render();restoreScrollPosition()}
@@ -1332,7 +1332,7 @@ drawMatch = function() {
   const automatic = automaticMatchComposition();
   $('#matchAutoComposition').hidden = false;
   $('#suggestMatchTeams').hidden = !automatic;
-  $$('[data-match-mode]').forEach(button => {
+  document.querySelectorAll('[data-match-mode]').forEach(button => {
     const active = button.dataset.matchMode === ($('#matchCompositionMode').value || 'manual');
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
@@ -1401,6 +1401,10 @@ $('#matchCompositionMode').onchange = () => {
     matchDraft.sheet = [...new Set([...matchDraft.A, ...matchDraft.B, ...matchDraft.sheet])];
     matchDraft.A = [];
     matchDraft.B = [];
+    if (matchDraft.sheet.length >= 2 && matchDraft.sheet.length % 2 === 0) {
+      $('#suggestMatchTeams').onclick();
+      return;
+    }
   }
   drawMatch();
 };
@@ -1447,7 +1451,7 @@ bindZones('#matchCompositionSheet', 'match', moveMatch);
 
 bindZones('#matchDialog [data-match-zone]', 'match', moveMatch);
 
-$$$('[data-match-mode]').forEach(button => {
+document.querySelectorAll('[data-match-mode]').forEach(button => {
   button.onclick = () => {
     $('#matchCompositionMode').value = button.dataset.matchMode;
     $('#matchCompositionMode').onchange();
