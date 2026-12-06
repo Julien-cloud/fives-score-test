@@ -1393,10 +1393,9 @@ chip = function(name, context, zone) {
 $('#matchCompositionMode').onchange = () => {
   matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
   if (!automaticMatchComposition()) {
-    const assigned = new Set([...matchDraft.A, ...matchDraft.B]);
-    for (const name of matchDraft.sheet) {
-      if (!assigned.has(name)) (matchDraft.A.length <= matchDraft.B.length ? matchDraft.A : matchDraft.B).push(name);
-    }
+    matchDraft.sheet = [...new Set([...matchDraft.sheet, ...matchDraft.A, ...matchDraft.B])];
+    matchDraft.A = [];
+    matchDraft.B = [];
   } else {
     matchDraft.sheet = [...new Set([...matchDraft.sheet, ...matchDraft.A, ...matchDraft.B])];
     matchDraft.A = [];
