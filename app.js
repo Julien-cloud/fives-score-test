@@ -1339,8 +1339,10 @@ drawMatch = function() {
   });
   const sheet = $('#matchCompositionSheet');
   sheet.innerHTML = '';
-  matchDraft.sheet.forEach(name => sheet.append(chip(name, 'match', 'sheet')));
-  $('#matchSheetCount').textContent = matchDraft.sheet.length;
+  const assignedToTeam = new Set([...matchDraft.A, ...matchDraft.B]);
+  const sheetPlayers = matchDraft.sheet.filter(name => automatic || !assignedToTeam.has(name));
+  sheetPlayers.forEach(name => sheet.append(chip(name, 'match', 'sheet')));
+  $('#matchSheetCount').textContent = sheetPlayers.length;
   {
     $('#matchPool').querySelectorAll('[data-name]').forEach(element => {
       if (matchDraft.sheet.includes(element.dataset.name)) element.remove();
@@ -1361,13 +1363,22 @@ const moveMatchBeforeSuggestions = moveMatch;
 moveMatch = function(name, destination) {
   if (!automaticMatchComposition()) {
     if (destination === 'sheet') {
+      matchDraft.A = matchDraft.A.filter(item => item !== name);
+      matchDraft.B = matchDraft.B.filter(item => item !== name);
       matchDraft.sheet ??= [...new Set([...matchDraft.A, ...matchDraft.B])];
       if (!matchDraft.sheet.includes(name)) matchDraft.sheet.push(name);
       drawMatch();
       return;
     }
-    moveMatchBeforeSuggestions(name, destination);
-    matchDraft.sheet = [...new Set([...(matchDraft.sheet || []).filter(item => item !== name), ...matchDraft.A, ...matchDraft.B])];
+    const wasAssigned = matchDraft.A.includes(name) || matchDraft.B.includes(name);
+    if (destination === 'pool' && wasAssigned) {
+      matchDraft.A = matchDraft.A.filter(item => item !== name);
+      matchDraft.B = matchDraft.B.filter(item => item !== name);
+      if (!matchDraft.sheet.includes(name)) matchDraft.sheet.push(name);
+    } else {
+      moveMatchBeforeSuggestions(name, destination);
+      matchDraft.sheet = [...new Set([...(matchDraft.sheet || []).filter(item => item !== name), ...matchDraft.A, ...matchDraft.B])];
+    }
     drawMatch();
     return;
   }
@@ -1400,10 +1411,6 @@ $('#matchCompositionMode').onchange = () => {
     matchDraft.sheet = [...new Set([...matchDraft.sheet, ...matchDraft.A, ...matchDraft.B])];
     matchDraft.A = [];
     matchDraft.B = [];
-    if (matchDraft.sheet.length >= 2 && matchDraft.sheet.length % 2 === 0) {
-      $('#suggestMatchTeams').onclick();
-      return;
-    }
   }
   drawMatch();
 };
