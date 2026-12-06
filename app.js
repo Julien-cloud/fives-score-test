@@ -1477,6 +1477,11 @@ renderMatchCard = function(match) {
     team.dataset.shirtTeam = index === 0 ? 'A' : 'B';
     team.style.setProperty('--shirt-color', index === 0 ? colors.A : colors.B);
   });
+  const winner = template.content.querySelector('.result-badge');
+  if (winner && (match.result === 'A' || match.result === 'B')) {
+    winner.dataset.shirtWinner = match.result;
+    winner.style.setProperty('--winner-color', colors[match.result]);
+  }
   const prediction = template.content.querySelector('.match-odds, .match-prediction-history');
   if (prediction) {
     prediction.style.setProperty('--prediction-a', colors.A);

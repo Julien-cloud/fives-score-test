@@ -188,3 +188,14 @@ html[data-theme="dark"] .match .match-odds > div span:last-child,
 html[data-theme="dark"] .match .prediction-split > span:last-child {
   color:color-mix(in srgb,var(--prediction-b) 45%,#ffffff);
 }
+
+html .match .result-badge[data-shirt-winner] {
+  background:color-mix(in srgb,var(--winner-color) 20%,#ffffff);
+  color:color-mix(in srgb,var(--winner-color) 35%,#152331);
+  border:1px solid var(--winner-color);
+}
+html[data-theme="dark"] .match .result-badge[data-shirt-winner] {
+  background:color-mix(in srgb,var(--winner-color) 35%,#15232e);
+  color:color-mix(in srgb,var(--winner-color) 30%,#ffffff);
+  border-color:var(--winner-color);
+}
