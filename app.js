@@ -1489,3 +1489,11 @@ renderMatchCard = function(match) {
   }
   return template.innerHTML;
 };
+
+document.querySelectorAll('.brand[href="#accueil"], .footer-brand[href="#accueil"]').forEach(logo => {
+  logo.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    activatePage('accueil');
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
