@@ -1466,3 +1466,21 @@ document.querySelectorAll('[data-match-mode]').forEach(button => {
 $('#shirtPicker').addEventListener('click', event => {
   if (event.target.closest('[data-shirt-value]')) drawMatch();
 });
+
+const renderMatchCardBeforeShirtColors = renderMatchCard;
+renderMatchCard = function(match) {
+  const template = document.createElement('template');
+  template.innerHTML = renderMatchCardBeforeShirtColors(match);
+  const colors = predictionColors(match);
+  const teams = template.content.querySelectorAll('.upcoming-teams > div, .completed-team');
+  teams.forEach((team, index) => {
+    team.dataset.shirtTeam = index === 0 ? 'A' : 'B';
+    team.style.setProperty('--shirt-color', index === 0 ? colors.A : colors.B);
+  });
+  const prediction = template.content.querySelector('.match-odds, .match-prediction-history');
+  if (prediction) {
+    prediction.style.setProperty('--prediction-a', colors.A);
+    prediction.style.setProperty('--prediction-b', colors.B);
+  }
+  return template.innerHTML;
+};
