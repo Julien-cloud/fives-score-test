@@ -542,7 +542,7 @@ function rotationTeams(names) {
   });
 
   // Compare les durées les plus longues avant toute durée plus récente.
-  const priorities = [...new Set([...pairScores.values()].map(days => days ?? Infinity))]
+  const priorities = [...new Set([...pairScores.values()].map(days => days ?? -1))]
     .sort((a, b) => b - a);
   const priorityIndex = new Map(priorities.map((days, index) => [days, index]));
   let best;
@@ -551,7 +551,7 @@ function rotationTeams(names) {
     for (const team of [candidate.A, candidate.B]) {
       team.forEach((first, index) => {
         for (const second of team.slice(index + 1)) {
-          const days = pairScores.get(JSON.stringify([first, second].sort())) ?? Infinity;
+          const days = pairScores.get(JSON.stringify([first, second].sort())) ?? -1;
           counts[priorityIndex.get(days)]++;
         }
       });
