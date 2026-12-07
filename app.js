@@ -1574,3 +1574,39 @@ renderBestFive=function(st){
   let trigger=$('#bestFiveEditBtn');
   if(trigger)trigger.onclick=event=>{event.preventDefault();let players=[...$('#bestFivePitch').querySelectorAll('[data-player]')].map(node=>player(node.dataset.player)).filter(Boolean);openBestFivePositionEditor(selectedBestFiveTeam,players)};
 };
+
+/* Éditeur de placement : fenêtre présente dès le chargement pour éviter toute
+   dépendance à une injection dynamique de HTML au moment du clic. */
+function closeBestFivePositionEditor(){
+  const dialog=$('#bestFiveEditorDialog');
+  if(dialog?.open)dialog.close();
+}
+function bindBestFivePositionEditor(){
+  const dialog=$('#bestFiveEditorDialog');
+  if(!dialog||dialog.dataset.bound==='true')return;
+  dialog.dataset.bound='true';
+  $('#bestFiveEditorClose').onclick=closeBestFivePositionEditor;
+  $('#bestFiveEditorCancel').onclick=closeBestFivePositionEditor;
+  dialog.addEventListener('click',event=>{if(event.target===dialog)closeBestFivePositionEditor()});
+  $('#bestFiveEditorSave').onclick=()=>saveBestFiveConfiguration();
+}
+openBestFivePositionEditor=function(team,players){
+  if(!admin())return;
+  const dialog=$('#bestFiveEditorDialog');
+  if(!dialog)return toast('L’éditeur est indisponible. Actualise la page puis réessaie.');
+  bindBestFivePositionEditor();
+  const selected=(players||[]).filter(Boolean);
+  if(selected.length!==5)return toast('L’équipe type doit contenir cinq joueurs avant de modifier leur placement.');
+  const positions={...(bestFiveConfigurations[team]?.positions||{})};
+  bestFiveEditorState={team,playerIds:selected.map(item=>String(item.id)),positions};
+  bestFiveEditorState.playerIds.forEach((id,index)=>{
+    if(!bestFiveEditorState.positions[id]){
+      const point=bestFiveDefaultPoints[index]||[50,50];
+      bestFiveEditorState.positions[id]={x:point[0],y:point[1]};
+    }
+  });
+  $('#bestFiveEditorTitle').textContent=`Replacer les joueurs · équipe ${team}`;
+  $('#bestFiveEditorDescription').textContent='Les cinq meilleurs joueurs sont sélectionnés automatiquement. Glisse-les sur le terrain pour enregistrer leur placement.';
+  renderBestFivePositionEditor();
+  if(!dialog.open)dialog.showModal();
+};
