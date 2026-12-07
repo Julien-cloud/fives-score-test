@@ -1509,7 +1509,7 @@ let bestFiveConfigurations={},bestFiveConfigurationsReady=false,bestFiveEditorSt
 const bestFiveDefaultPoints=[[50,85],[50,67],[50,48],[28,25],[72,25]];
 const bestFivePlayerById=id=>data.players.find(player=>String(player.id)===String(id));
 function bestFivePoint(id,index,positions={}){let point=positions[id]||bestFiveDefaultPoints[index]||[50,50];return{x:clamp(+point.x||50,6,94),y:clamp(+point.y||50,7,93)}}
-function bestFivePitchMarkup(players,positions={}){let markings='<i class="pitch-box top"></i><i class="pitch-box bottom"></i>';return markings+players.map((player,index)=>{let point=bestFivePoint(player.id,index,positions);return `<button class="best-five-player best-five-manual-player" type="button" data-player="${esc(player.name)}" style="--position-color:${positionMeta[player.position||'polyvalent'].color};left:${point.x}%;top:${point.y}%" aria-label="Voir la fiche de ${esc(playerLabel(player))}"><span class="lineup-avatar">${player.avatar_url?`<img src="${esc(player.avatar_url)}" alt="" loading="lazy">`:esc(player.name?.[0]||'?')}</span><b>${esc(playerLabel(player))}${player.injured?' 🏥':''}</b></button>`}).join('')}
+function bestFivePitchMarkup(players,positions={}){let markings='<i class="pitch-box top"></i><i class="pitch-box bottom"></i>';return markings+players.map((player,index)=>{let point=bestFivePoint(player.id,index,positions);return `<button class="best-five-player best-five-manual-player" type="button" data-player="${esc(player.name)}" data-best-five-id="${esc(player.id)}" style="--position-color:${positionMeta[player.position||'polyvalent'].color};left:${point.x}%;top:${point.y}%" aria-label="Voir la fiche de ${esc(playerLabel(player))}"><span class="lineup-avatar">${player.avatar_url?`<img src="${esc(player.avatar_url)}" alt="" loading="lazy">`:esc(player.name?.[0]||'?')}</span><b>${esc(playerLabel(player))}${player.injured?' 🏥':''}</b></button>`}).join('')}
 function bestFiveChance(players,reference){if(players.length!==5)return'Équipe incomplète';let average=players.reduce((total,player)=>total+strength(player.name),0)/players.length,league=reference.filter(player=>player.m>0),leagueAverage=league.length?league.reduce((total,player)=>total+strength(player.name),0)/league.length:average;return`${shown(clamp(Math.round(100/(1+Math.exp(-(average-leagueAverage)/14))),8,92),'%')} de chance de gagner`}
 async function loadBestFiveConfigurations(){if(!cloud||!activeLeagueId)return;let query=await db.from('best_five_configurations').select('team,player_ids,positions').eq('league_id',activeLeagueId);if(query.error){bestFiveConfigurationsReady=false;console.warn('Équipes type personnalisées indisponibles :',query.error.message);return}bestFiveConfigurationsReady=true;bestFiveConfigurations=Object.fromEntries((query.data||[]).map(row=>[row.team,{playerIds:row.player_ids||[],positions:row.positions||{}}]));}
 function customBestFive(team){let config=bestFiveConfigurations[team];if(!config)return null;let players=config.playerIds.map(bestFivePlayerById).filter(Boolean);return players.length?{players,positions:config.positions||{}}:null}
@@ -1609,4 +1609,128 @@ openBestFivePositionEditor=function(team,players){
   $('#bestFiveEditorDescription').textContent='Les cinq meilleurs joueurs sont sélectionnés automatiquement. Glisse-les sur le terrain pour enregistrer leur placement.';
   renderBestFivePositionEditor();
   if(!dialog.open)dialog.showModal();
+};
+
+/* Le placement se fait directement sur le terrain de l'équipe type. */
+let bestFivePlacementMode=false;
+function bestFiveVisiblePlayers(){
+  return [...$('#bestFivePitch')?.querySelectorAll('[data-best-five-id]')||[]]
+    .map(token=>bestFivePlayerById(token.dataset.bestFiveId)).filter(Boolean);
+}
+function bestFivePlacementActions(){
+  const section=$('#bestFiveView .best-five-section');
+  if(!section)return null;
+  let actions=$('#bestFivePlacementActions');
+  if(!actions){
+    actions=document.createElement('div');
+    actions.id='bestFivePlacementActions';
+    actions.className='best-five-placement-actions';
+    section.querySelector('#bestFiveEditBtn')?.insertAdjacentElement('afterend',actions);
+  }
+  return actions;
+}
+function renderBestFiveInlinePlacement(){
+  const pitch=$('#bestFivePitch'),state=bestFiveEditorState;
+  if(!pitch||!state)return;
+  const players=state.playerIds.map(bestFivePlayerById).filter(Boolean);
+  pitch.innerHTML=bestFivePitchMarkup(players,state.positions);
+  pitch.classList.add('best-five-placement-active');
+  let draggedId='';
+  pitch.ondragover=event=>event.preventDefault();
+  pitch.ondrop=event=>{
+    event.preventDefault();
+    const id=event.dataTransfer?.getData('text/best-five-player')||draggedId;
+    placeBestFiveInlinePlayer(id,event.clientX,event.clientY);
+    draggedId='';
+  };
+  pitch.querySelectorAll('[data-best-five-id]').forEach(token=>{
+    const id=token.dataset.bestFiveId;
+    token.draggable=true;
+    token.ondragstart=event=>{draggedId=id;event.dataTransfer?.setData('text/best-five-player',id)};
+    token.onclick=event=>event.preventDefault();
+    token.onpointerdown=event=>{
+      event.preventDefault();
+      token.setPointerCapture?.(event.pointerId);
+      const move=pointer=>placeBestFiveInlinePlayer(id,pointer.clientX,pointer.clientY,false);
+      const stop=()=>{
+        token.removeEventListener('pointermove',move);
+        token.removeEventListener('pointerup',stop);
+        token.removeEventListener('pointercancel',stop);
+        renderBestFiveInlinePlacement();
+      };
+      token.addEventListener('pointermove',move);
+      token.addEventListener('pointerup',stop);
+      token.addEventListener('pointercancel',stop);
+    };
+  });
+}
+function placeBestFiveInlinePlayer(id,clientX,clientY,redraw=true){
+  const pitch=$('#bestFivePitch'),state=bestFiveEditorState;
+  if(!pitch||!state||!id)return;
+  const rect=pitch.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  state.positions[id]={
+    x:Math.round(clamp((clientX-rect.left)/rect.width*100,6,94)),
+    y:Math.round(clamp((clientY-rect.top)/rect.height*100,7,93))
+  };
+  if(redraw)renderBestFiveInlinePlacement();
+  else{
+    const token=pitch.querySelector(`[data-best-five-id="${CSS.escape(String(id))}"]`);
+    if(token){token.style.left=`${state.positions[id].x}%`;token.style.top=`${state.positions[id].y}%`;}
+  }
+}
+function cancelBestFiveInlinePlacement(){
+  bestFivePlacementMode=false;
+  bestFiveEditorState=null;
+  render();
+}
+async function saveBestFiveInlinePlacement(){
+  const state=bestFiveEditorState;
+  if(!state||state.playerIds.length!==5)return toast('L’équipe type doit contenir cinq joueurs.');
+  const save=$('#bestFivePlacementSave');
+  if(save)save.disabled=true;
+  try{
+    const record={league_id:activeLeagueId,team:state.team,player_ids:state.playerIds,positions:state.positions,updated_at:new Date().toISOString()};
+    if(cloud){const result=await db.from('best_five_configurations').upsert(record,{onConflict:'league_id,team'});if(result.error)throw result.error;}
+    bestFiveConfigurations[state.team]={playerIds:[...state.playerIds],positions:{...state.positions}};
+    bestFivePlacementMode=false;
+    bestFiveEditorState=null;
+    render();
+    toast(`Placement de l’équipe type ${state.team} enregistré.`);
+  }catch(error){toast(error.message||'Impossible d’enregistrer le placement.');}
+  finally{if(save)save.disabled=false;}
+}
+function startBestFiveInlinePlacement(){
+  if(!admin())return;
+  const players=bestFiveVisiblePlayers();
+  if(players.length!==5)return toast('L’équipe type doit contenir cinq joueurs avant de modifier leur placement.');
+  const team=selectedBestFiveTeam;
+  const positions={...(bestFiveConfigurations[team]?.positions||{})};
+  bestFiveEditorState={team,playerIds:players.map(item=>String(item.id)),positions};
+  bestFiveEditorState.playerIds.forEach((id,index)=>{
+    if(!bestFiveEditorState.positions[id]){const point=bestFiveDefaultPoints[index]||[50,50];bestFiveEditorState.positions[id]={x:point[0],y:point[1]};}
+  });
+  bestFivePlacementMode=true;
+  renderBestFiveInlinePlacement();
+  const actions=bestFivePlacementActions();
+  if(actions){
+    actions.hidden=false;
+    actions.innerHTML='<span>Glisse les joueurs directement sur le terrain, puis valide.</span><div><button id="bestFivePlacementCancel" class="secondary compact" type="button">Annuler</button><button id="bestFivePlacementSave" class="primary compact" type="button">Valider le placement</button></div>';
+    $('#bestFivePlacementCancel').onclick=cancelBestFiveInlinePlacement;
+    $('#bestFivePlacementSave').onclick=saveBestFiveInlinePlacement;
+  }
+  const trigger=$('#bestFiveEditBtn');
+  if(trigger){trigger.disabled=true;trigger.hidden=true;}
+}
+const renderBestFiveWithInlinePlacement=renderBestFive;
+renderBestFive=function(st){
+  renderBestFiveWithInlinePlacement(st);
+  const trigger=$('#bestFiveEditBtn'),actions=bestFivePlacementActions();
+  if(trigger){
+    trigger.hidden=bestFivePlacementMode;
+    trigger.disabled=bestFivePlacementMode;
+    trigger.onclick=event=>{event.preventDefault();startBestFiveInlinePlacement();};
+  }
+  if(actions&&!bestFivePlacementMode){actions.hidden=true;actions.innerHTML='';}
+  if(bestFivePlacementMode)renderBestFiveInlinePlacement();
 };
