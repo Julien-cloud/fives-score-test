@@ -1614,8 +1614,11 @@ openBestFivePositionEditor=function(team,players){
 /* Le placement se fait directement sur le terrain de l'équipe type. */
 let bestFivePlacementMode=false;
 function bestFiveVisiblePlayers(){
-  return [...$('#bestFivePitch')?.querySelectorAll('[data-best-five-id]')||[]]
-    .map(token=>bestFivePlayerById(token.dataset.bestFiveId)).filter(Boolean);
+  const pitch=$('#bestFivePitch');
+  if(!pitch)return [];
+  return [...pitch.querySelectorAll('[data-best-five-id], [data-player]')]
+    .map(token=>token.dataset.bestFiveId?bestFivePlayerById(token.dataset.bestFiveId):player(token.dataset.player))
+    .filter(Boolean);
 }
 function bestFivePlacementActions(){
   const section=$('#bestFiveView .best-five-section');
