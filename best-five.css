@@ -28,6 +28,7 @@
 .best-five-editor-pitch{min-height:470px;cursor:crosshair}
 .best-five-editor-pitch .best-five-player{cursor:grab}.best-five-editor-pitch .best-five-player:active{cursor:grabbing}
 .best-five-editor-hint{margin:10px 0 0;color:var(--muted);font-size:12px}.best-five-editor-hint b{color:var(--green)}
+.best-five-editor-layout.position-only{grid-template-columns:minmax(0,1fr)}.best-five-editor-layout.position-only .best-five-editor-roster{display:none}
 @media(max-width:720px){.best-five-editor-layout{grid-template-columns:1fr}.best-five-editor-pitch{min-height:400px}.best-five-editor-list{max-height:210px}}
 .best-five-player.slot-goalkeeper{left:50%;top:88%}.best-five-player.slot-defender{left:50%;top:68%}.best-five-player.slot-midfielder{left:50%;top:46%}.best-five-player.slot-left-forward{left:29%;top:22%}.best-five-player.slot-right-forward{left:71%;top:22%}
 .best-five-empty{position:absolute;left:50%;top:50%;width:min(360px,80%);margin:0;padding:16px;border-radius:12px;background:#0b5137dd;color:white;text-align:center;transform:translate(-50%,-50%)}
