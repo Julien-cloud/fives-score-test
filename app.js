@@ -1567,7 +1567,7 @@ saveBestFiveConfiguration=async function(){let state=bestFiveEditorState;if(!sta
 
 const openBestFivePositionEditorSafely=openBestFivePositionEditor;
 openBestFivePositionEditor=function(team,players){
-  try{bestFiveConfigurationsReady=true;openBestFivePositionEditorSafely(team,players)}catch(error){console.error('Ouverture de l’éditeur équipe type',error);toast('Impossible d’ouvrir l’éditeur. Actualise la page puis réessaie.')}};
+  try{bestFiveConfigurationsReady=true;openBestFivePositionEditorSafely(team,players)}catch(error){console.error('Ouverture de l’éditeur équipe type',error);toast(`Éditeur : ${error.message||'erreur inconnue'}`)}};
 const renderBestFiveWithReliableEditor=renderBestFive;
 renderBestFive=function(st){
   renderBestFiveWithReliableEditor(st);
