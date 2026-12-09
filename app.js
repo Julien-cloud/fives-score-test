@@ -237,7 +237,7 @@ $('#addMatchBtn').onclick=()=>{if(!admin())return;resetMatch();$('#matchDate').v
 function editMatch(match){if(!admin())return;Object.entries(match.playerIds||{}).forEach(([name,id])=>{if(!player(name))data.players.push({id,name,active:false,_historical:true})});editingMatchId=match.id;setShirtChoices(match.shirtA||'',match.shirtB||'');matchDraft={A:[...match.a],B:[...match.b]};$('#matchDate').value=match.date;$('#matchKickoffTime').value=match.kickoffTime||'';$('#matchReservationUrl').value=match.reservationUrl||'';$('#matchAddress').value=match.address||'';$('#scoreA').value=+match.scoreA||0;$('#scoreB').value=+match.scoreB||0;$('#matchYoutubeUrl').value=match.youtubeUrl||'';drawMatch();$('#motm').value=match.motm||'';$('#matchDialog [data-i18n="newMatch"]').textContent='MODIFICATION';$('#matchDialog [data-i18n="saveResult"]').textContent='Modifier le match';$('#saveMatchBtn').textContent='Enregistrer les modifications';matchStep(1);updateMatchAction();$('#matchDialog').showModal()}
 function validMatchSetup(){if(!matchDraft.A.length||!matchDraft.B.length){toast('Place au moins un joueur dans chaque équipe.');return false}if(Math.abs(matchDraft.A.length-matchDraft.B.length)>1){toast('Les équipes doivent avoir presque le même nombre de joueurs.');return false}if(!$('#matchDate').value){toast('Choisis la date du match.');return false}return true}
 $('#matchDate').onchange=$('#matchKickoffTime').onchange=updateMatchAction;
-$('#saveUpcomingBtn').onclick=()=>{if(validMatchSetup())saveMatch(true)};
+$('#saveUpcomingBtn').onclick=()=>{if(validMatchSetup(true))saveMatch(true)};
 $('#continueMatchBtn').onclick=()=>{if(!validMatchSetup())return;let edited=data.matches.find(x=>x.id===editingMatchId);if(isFutureMatch()&&edited?.result!=='P')return saveMatch(true);matchStep(2);resultPreview()};
 $('#backMatchBtn').onclick=()=>matchStep(1);$('#scoreA').oninput=$('#scoreB').oninput=resultPreview;
 $('#saveMatchBtn').onclick=()=>saveMatch(false);
@@ -257,7 +257,7 @@ async function saveMatch(upcoming=false){
   if(cloud&&kickoffTime&&!kickoffReady)return toast('Exécute d’abord la migration de l’heure du coup d’envoi dans Supabase.');
   if(cloud&&!shirtsReady&&($('#shirtA').value||$('#shirtB').value))return toast('La configuration des maillots doit d’abord être activée dans Supabase.');
   let result=upcoming?'P':scoreA===scoreB?'N':scoreA>scoreB?'A':'B',date=$('#matchDate').value,edited=data.matches.find(x=>x.id===editingMatchId),initialPrediction=edited?.result==='P'||!edited?probability(matchDraft.A,matchDraft.B):storedPrediction(edited),matchValues={date,result,motm_id:null,score_a:scoreA,score_b:scoreB,league_id:activeLeagueId};
-  if(predictionReady)matchValues.prediction_a=initialPrediction;
+  if(predictionReady)matchValues.prediction_a=matchDraft.A.length && matchDraft.B.length ? initialPrediction : null;
   if(compositionModeReady)matchValues.composition_mode=compositionMode||null;
   if(kickoffReady)matchValues.kickoff_time=kickoffTime||null;
   if(shirtsReady){matchValues.shirt_a=$('#shirtA').value||null;matchValues.shirt_b=$('#shirtB').value||null}
@@ -1238,7 +1238,7 @@ saveMatch=async function(upcoming=false){
   if(cloud&&!shirtsReady&&($('#shirtA').value||$('#shirtB').value))return toast('La configuration des maillots doit d’abord être activée dans Supabase.');
   if(cloud&&[...matchDraft.A,...matchDraft.B].some(isExternal)&&!externalReady)return toast('La table des joueurs externes doit d’abord être activée dans Supabase.');
   let result=upcoming?'P':scoreA===scoreB?'N':scoreA>scoreB?'A':'B',date=$('#matchDate').value,edited=data.matches.find(x=>x.id===editingMatchId),initialPrediction=edited?.result==='P'||!edited?probability(matchDraft.A,matchDraft.B):storedPrediction(edited),matchValues={date,result,motm_id:null,score_a:scoreA,score_b:scoreB,league_id:activeLeagueId};
-  if(predictionReady)matchValues.prediction_a=initialPrediction;if(compositionModeReady)matchValues.composition_mode=compositionMode||null;if(kickoffReady)matchValues.kickoff_time=kickoffTime||null;if(shirtsReady){matchValues.shirt_a=$('#shirtA').value||null;matchValues.shirt_b=$('#shirtB').value||null}if(reservationReady&&upcoming)matchValues.reservation_url=reservationUrl||null;if(addressReady&&upcoming)matchValues.address=address||null;if(videoReady)matchValues.youtube_url=youtubeUrl||null;
+  if(predictionReady)matchValues.prediction_a=matchDraft.A.length && matchDraft.B.length ? initialPrediction : null;if(compositionModeReady)matchValues.composition_mode=compositionMode||null;if(kickoffReady)matchValues.kickoff_time=kickoffTime||null;if(shirtsReady){matchValues.shirt_a=$('#shirtA').value||null;matchValues.shirt_b=$('#shirtB').value||null}if(reservationReady&&upcoming)matchValues.reservation_url=reservationUrl||null;if(addressReady&&upcoming)matchValues.address=address||null;if(videoReady)matchValues.youtube_url=youtubeUrl||null;
   const contributions = {goals:{}, assists:{}};
   for (const team of ['A', 'B']) {
     for (const name of matchDraft[team]) {
@@ -1314,7 +1314,7 @@ drawMatch = function() { drawMatchBeforeContributions(); drawMatchContributions(
 const saveMatchWithContributions = saveMatch;
 let savingMatchContributions = false;
 saveMatch = async function(upcoming = false) {
-  if (!admin() || savingMatchContributions || !validMatchSetup()) return;
+  if (!admin() || savingMatchContributions || !validMatchSetup(upcoming)) return;
   savingMatchContributions = true;
   $('#saveMatchBtn').disabled = $('#saveUpcomingBtn').disabled = true;
   try {
@@ -1447,7 +1447,14 @@ updateMatchAction = function() {
   }
 };
 const validMatchSetupBeforeSuggestions = validMatchSetup;
-validMatchSetup = function() {
+validMatchSetup = function(upcoming = false) {
+  if (upcoming && !matchDraft.A.length && !matchDraft.B.length && !matchDraft.sheet?.length) {
+    if (!$('#matchDate').value) {
+      toast('Choisis la date du match.');
+      return false;
+    }
+    return true;
+  }
   const assigned = new Set([...matchDraft.A, ...matchDraft.B]);
   if ((matchDraft.sheet || []).some(name => !assigned.has(name))) {
     toast('Répartis tous les joueurs de la feuille de match dans les deux équipes.');
@@ -1736,4 +1743,19 @@ renderBestFive=function(st){
   }
   if(actions&&!bestFivePlacementMode){actions.hidden=true;actions.innerHTML='';}
   if(bestFivePlacementMode)renderBestFiveInlinePlacement();
+};
+
+const renderMatchCardBeforeUnassignedTeams = renderMatchCard;
+renderMatchCard = function(match) {
+  const card = renderMatchCardBeforeUnassignedTeams(match);
+  if (match.result !== 'P' || (match.a.length && match.b.length)) return card;
+  const template = document.createElement('template');
+  template.innerHTML = card;
+  const odds = template.content.querySelector('.match-odds');
+  if (odds) {
+    const payment = odds.querySelector('.reservation-link');
+    if (payment) odds.after(payment);
+    odds.textContent = 'Équipes à définir · pronostic disponible après composition';
+  }
+  return template.innerHTML;
 };
