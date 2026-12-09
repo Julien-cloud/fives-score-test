@@ -238,7 +238,16 @@ function editMatch(match){if(!admin())return;Object.entries(match.playerIds||{})
 function validMatchSetup(){if(!matchDraft.A.length||!matchDraft.B.length){toast('Place au moins un joueur dans chaque équipe.');return false}if(Math.abs(matchDraft.A.length-matchDraft.B.length)>1){toast('Les équipes doivent avoir presque le même nombre de joueurs.');return false}if(!$('#matchDate').value){toast('Choisis la date du match.');return false}return true}
 $('#matchDate').onchange=$('#matchKickoffTime').onchange=updateMatchAction;
 $('#saveUpcomingBtn').onclick=()=>{if(validMatchSetup(true))saveMatch(true)};
-$('#continueMatchBtn').onclick=()=>{if(!validMatchSetup())return;let edited=data.matches.find(x=>x.id===editingMatchId);if(isFutureMatch()&&edited?.result!=='P')return saveMatch(true);matchStep(2);resultPreview()};
+$('#continueMatchBtn').onclick = () => {
+  const edited = data.matches.find(match => match.id === editingMatchId);
+  const emptyTeams = !matchDraft.A.length && !matchDraft.B.length && !matchDraft.sheet?.length;
+  if ((isFutureMatch() && edited?.result !== 'P') || (emptyTeams && (!edited || edited.result === 'P'))) {
+    return saveMatch(true);
+  }
+  if (!validMatchSetup()) return;
+  matchStep(2);
+  resultPreview();
+};
 $('#backMatchBtn').onclick=()=>matchStep(1);$('#scoreA').oninput=$('#scoreB').oninput=resultPreview;
 $('#saveMatchBtn').onclick=()=>saveMatch(false);
 async function saveMatch(upcoming=false){
@@ -1444,6 +1453,9 @@ updateMatchAction = function() {
   if (!editingMatchId) {
     $('#saveUpcomingBtn').hidden = false;
     $('#saveUpcomingBtn').textContent = 'Enregistrer le match à venir';
+    if (!matchDraft.A.length && !matchDraft.B.length && !matchDraft.sheet?.length) {
+      $('#continueMatchBtn').textContent = 'Enregistrer le match à venir';
+    }
   }
 };
 const validMatchSetupBeforeSuggestions = validMatchSetup;
