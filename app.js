@@ -1,3 +1,4 @@
+function goalWord(value) { return Number(value) > 1 ? 'buts' : 'but'; }
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let data={players:[],matches:[]},db,cloud=false,user,goalsReady=true,assistsReady=true,videoReady=true,futReady=true,settingsReady=true,predictionReady=true,kickoffReady=true,shirtsReady=true,reservationReady=true,addressReady=true,compositionModeReady=true,externalReady=true,appSettings={mystery_mode:false,composer_for_visitors:false},matchDraft={A:[],B:[],externals:{}},editingMatchId=null,composeSheet=[],composeManual={A:[],B:[]},composeMode='fair',playerLayout='cards',rankingSort='points',language='fr',leagues=[],activeLeagueId=null,allPlayers=[],liveMatchId=null,liveStartedAt=null,liveClockInterval=null,liveFouls={A:0,B:0},pendingLiveGoal=null,pendingLiveAssist=null,privatePlayerIndices=new Map(),externalPlayers=new Map(),composerExternalKeys=new Set();
 const cfg=()=>window.FIVES_SUPABASE_CONFIG,admins=()=>window.FIVES_ADMIN_EMAILS||[],isAdminEmail=e=>admins().includes((e||'').toLowerCase());
@@ -390,8 +391,8 @@ const form = history.slice(0, 10).map(match => {
 const association = mate => mate
   ? `<b>${esc(labelForName(mate.teammate))}</b> · ${shown(mate.rate,'%')} sur ${shown(mate.games)} match${mate.games > 1 ? 's' : ''}`
   : 'Pas assez de données';
-let historyHtml=history.map(x=>{let side=x.a.includes(name)?'A':'B',won=x.result===side,label=x.result==='N'?'Égalité':won?'Victoire':'Défaite',mates=(side==='A'?x.a:x.b).filter(n=>n!==name),opponents=side==='A'?x.b:x.a,g=+x.goals?.[name]||0,a=+x.assists?.[name]||0;return`<article class="history-match" data-goal-match="${x.id}"><div class="history-date">${new Date(x.date+'T12:00').toLocaleDateString(language==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',year:'numeric'})}<span class="history-result ${label.toLowerCase().replace('é','e')}">${label}</span></div><div class="history-score"><b>${+x.scoreA||0} — ${+x.scoreB||0}</b><span>Team ${side}</span></div><div class="history-teams"><small>Avec</small> ${esc(mates.map(labelForName).join(', ')||'—')}<br><small>Contre</small> ${esc(opponents.map(labelForName).join(', ')||'—')}</div><div class="history-contributions"><div class="history-goals"><b>${shown(g)}</b><span>but${g>1?'s':''}</span></div><div class="history-assists"><b>${shown(a)}</b><span>passe${a>1?'s':''} dé.</span></div></div></article>`}).join('')||'<p class="muted">Aucun match joué pour le moment.</p>';
-$('#playerDetailBody').innerHTML=`<div class="profile-head">${avatar(p,'profile-avatar')}<div><p class="eyebrow">FICHE JOUEUR</p><div class="profile-name-row"><h2>${esc(playerLabel(p))}${p.injured?' <span class="injury-badge" title="'+tr('injured')+'">🏥</span>':''}</h2>${admin(false)?'<button class="edit-profile-btn" id="editProfileBtn" type="button" aria-label="Modifier la fiche du joueur">✏️</button>':''}</div><p class="position-tag">${positionLabel(p.position)}</p></div></div><div class="profile-stats">${metric(shown(s.m),'participations','matches')}${metric(shown(s.rate,'%'),'taux de victoire','rate')}${metric(shown(s.goals),'buts marqués','goals')}${metric(shown(s.weightedGoalsPerMatch),'buts / match pondérés','weightedGoalsPerMatch')}${metric(shown(s.topScorerMatches),'fois meilleur buteur','topScorerMatches')}${metric(shown(s.assists),'passes décisives','assists')}${metric(shown(s.weightedAssistsPerMatch),'passes dé. / match pondérées','weightedAssistsPerMatch')}${metric(shown(s.topAssisterMatches),'fois meilleur passeur','topAssisterMatches')}${metric(shown(s.ppg),'points / match','ppg')}${metric(shown(s.motm),'MVP','mvp')}${metric(mystery()?'••':`${s.diff>0?'+':''}${s.diff}`,'diff. de buts','diff')}${metric(shown(chance,'%'),'de chance de gagner avec ce profil dans ton équipe','chance','accent')}</div><div class="insights"><div class="form-insight"><small>FORME · 10 DERNIERS MATCHS</small><p class="form-row">${form}</p></div><div><small>MEILLEURE ASSOCIATION</small><p>${association(best)}</p></div><div><small>PIRE ASSOCIATION</small><p>${association(worst)}</p></div></div><section class="player-history"><div class="history-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Matchs joués</h3></div><span>${shown(history.length)} match${history.length>1?'s':''}</span></div>${(!goalsReady||!assistsReady)&&admin(false)?'<p class="migration-warning">Exécute la migration ATON°PRIME dans Supabase pour activer les buts et passes.</p>':''}${historyHtml}</section><p class="model-note">Les probabilités combinent taux de victoire, points, buts, passes décisives, différence de buts et volume de matchs.</p>${admin(false)?`<div class="profile-form" id="profileEditForm" hidden><div class="edit-form-title"><h3>Modifier le joueur</h3><button class="secondary compact" id="cancelProfileEditBtn" type="button">Annuler</button></div><div class="edit-name-grid"><label>Prénom<input id="editPlayerName" maxlength="24" value="${esc(p.name)}"></label><label>Nom (facultatif)<input id="editPlayerLastName" maxlength="32" value="${esc(p.last_name||'')}"></label></div><label>Photo de profil (URL)<input id="avatarUrl" type="url" value="${esc(p.avatar_url||'')}" placeholder="https://…"></label><label>Profil<select id="detailPosition"><option value="attaque">Attaque</option><option value="milieu">Milieu</option><option value="defense">Défense</option><option value="gardien">Gardien</option><option value="polyvalent">Polyvalent</option></select></label><label>Indice <small>réservé aux administrateurs</small><select id="detailPlayerIndice"><option value="1">1 · Débutant</option><option value="2">2 · En progression</option><option value="3">3 · Intermédiaire</option><option value="4">4 · Confirmé</option><option value="5">5 · Excellent</option></select></label><label class="injured-control"><input id="editPlayerInjured" type="checkbox" ${p.injured?'checked':''}> 🏥 Joueur blessé</label><div class="modal-actions"><button class="danger" id="deletePlayerBtn" type="button">Supprimer le joueur</button><button class="primary" id="saveProfileBtn" type="button">Enregistrer les modifications</button></div></div>`:''}`;$('#playerDetail').showModal();
+let historyHtml=history.map(x=>{let side=x.a.includes(name)?'A':'B',won=x.result===side,label=x.result==='N'?'Égalité':won?'Victoire':'Défaite',mates=(side==='A'?x.a:x.b).filter(n=>n!==name),opponents=side==='A'?x.b:x.a,g=+x.goals?.[name]||0,a=+x.assists?.[name]||0;return`<article class="history-match" data-goal-match="${x.id}"><div class="history-date">${new Date(x.date+'T12:00').toLocaleDateString(language==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',year:'numeric'})}<span class="history-result ${label.toLowerCase().replace('é','e')}">${label}</span></div><div class="history-score"><b>${+x.scoreA||0} — ${+x.scoreB||0}</b><span>Team ${side}</span></div><div class="history-teams"><small>Avec</small> ${esc(mates.map(labelForName).join(', ')||'—')}<br><small>Contre</small> ${esc(opponents.map(labelForName).join(', ')||'—')}</div><div class="history-contributions"><div class="history-goals"><b>${shown(g)}</b><span>${goalWord(g)}</span></div><div class="history-assists"><b>${shown(a)}</b><span>passe${a>1?'s':''} dé.</span></div></div></article>`}).join('')||'<p class="muted">Aucun match joué pour le moment.</p>';
+$('#playerDetailBody').innerHTML=`<div class="profile-head">${avatar(p,'profile-avatar')}<div><p class="eyebrow">FICHE JOUEUR</p><div class="profile-name-row"><h2>${esc(playerLabel(p))}${p.injured?' <span class="injury-badge" title="'+tr('injured')+'">🏥</span>':''}</h2>${admin(false)?'<button class="edit-profile-btn" id="editProfileBtn" type="button" aria-label="Modifier la fiche du joueur">✏️</button>':''}</div><p class="position-tag">${positionLabel(p.position)}</p></div></div><div class="profile-stats">${metric(shown(s.m),'participations','matches')}${metric(shown(s.rate,'%'),'taux de victoire','rate')}${metric(shown(s.goals),goalWord(s.goals)+(s.goals>1?' marqués':' marqué'),'goals')}${metric(shown(s.weightedGoalsPerMatch),goalWord(s.weightedGoalsPerMatch)+' / match '+(Number(s.weightedGoalsPerMatch)>1?'pondérés':'pondéré'),'weightedGoalsPerMatch')}${metric(shown(s.topScorerMatches),'fois meilleur buteur','topScorerMatches')}${metric(shown(s.assists),'passes décisives','assists')}${metric(shown(s.weightedAssistsPerMatch),'passes dé. / match pondérées','weightedAssistsPerMatch')}${metric(shown(s.topAssisterMatches),'fois meilleur passeur','topAssisterMatches')}${metric(shown(s.ppg),'points / match','ppg')}${metric(shown(s.motm),'MVP','mvp')}${metric(mystery()?'••':`${s.diff>0?'+':''}${s.diff}`,'diff. de buts','diff')}${metric(shown(chance,'%'),'de chance de gagner avec ce profil dans ton équipe','chance','accent')}</div><div class="insights"><div class="form-insight"><small>FORME · 10 DERNIERS MATCHS</small><p class="form-row">${form}</p></div><div><small>MEILLEURE ASSOCIATION</small><p>${association(best)}</p></div><div><small>PIRE ASSOCIATION</small><p>${association(worst)}</p></div></div><section class="player-history"><div class="history-heading"><div><p class="eyebrow">HISTORIQUE</p><h3>Matchs joués</h3></div><span>${shown(history.length)} match${history.length>1?'s':''}</span></div>${(!goalsReady||!assistsReady)&&admin(false)?'<p class="migration-warning">Exécute la migration ATON°PRIME dans Supabase pour activer les buts et passes.</p>':''}${historyHtml}</section><p class="model-note">Les probabilités combinent taux de victoire, points, buts, passes décisives, différence de buts et volume de matchs.</p>${admin(false)?`<div class="profile-form" id="profileEditForm" hidden><div class="edit-form-title"><h3>Modifier le joueur</h3><button class="secondary compact" id="cancelProfileEditBtn" type="button">Annuler</button></div><div class="edit-name-grid"><label>Prénom<input id="editPlayerName" maxlength="24" value="${esc(p.name)}"></label><label>Nom (facultatif)<input id="editPlayerLastName" maxlength="32" value="${esc(p.last_name||'')}"></label></div><label>Photo de profil (URL)<input id="avatarUrl" type="url" value="${esc(p.avatar_url||'')}" placeholder="https://…"></label><label>Profil<select id="detailPosition"><option value="attaque">Attaque</option><option value="milieu">Milieu</option><option value="defense">Défense</option><option value="gardien">Gardien</option><option value="polyvalent">Polyvalent</option></select></label><label>Indice <small>réservé aux administrateurs</small><select id="detailPlayerIndice"><option value="1">1 · Débutant</option><option value="2">2 · En progression</option><option value="3">3 · Intermédiaire</option><option value="4">4 · Confirmé</option><option value="5">5 · Excellent</option></select></label><label class="injured-control"><input id="editPlayerInjured" type="checkbox" ${p.injured?'checked':''}> 🏥 Joueur blessé</label><div class="modal-actions"><button class="danger" id="deletePlayerBtn" type="button">Supprimer le joueur</button><button class="primary" id="saveProfileBtn" type="button">Enregistrer les modifications</button></div></div>`:''}`;$('#playerDetail').showModal();
 let profileAvatar=$('#playerDetailBody .profile-avatar');if(profileAvatar.querySelector('img')){profileAvatar.tabIndex=0;profileAvatar.setAttribute('role','button');profileAvatar.setAttribute('aria-label',`Voir la photo de ${playerLabel(p)} en grand`)}let positionTag=$('#playerDetailBody .position-tag'),profileStats=$('#playerDetailBody .profile-stats');positionTag.style.setProperty('--position-color',positionMeta[p.position||'polyvalent'].color);profileStats.insertAdjacentHTML('beforeend',`${metric(shown(s.contributions),'contributions décisives','contributions')}${metric(shown(s.contributionsPerMatch),'contributions / match','contributionsPerMatch')}${metric(shown(s.maxContributions),'record de contributions sur un match','maxContributions')}${metric(shown(s.topOffensiveMatches),'fois meilleur joueur offensif','topOffensiveMatches')}${metric(shown(s.unbeaten),'matchs sans défaite','unbeaten')}${metric(shown(s.longestWinStreak),'meilleure série de victoires','longestWinStreak')}`);profileStats.id='profileStatsPanel';profileStats.insertAdjacentHTML('beforebegin','<button class="profile-stats-toggle" id="profileStatsToggle" type="button" aria-expanded="true" aria-controls="profileStatsPanel"><span>Masquer les statistiques</span><b aria-hidden="true">⌃</b></button>');let setProfileStats=collapsed=>{profileStats.hidden=collapsed;let button=$('#profileStatsToggle');button.setAttribute('aria-expanded',String(!collapsed));button.querySelector('span').textContent=collapsed?'Afficher les statistiques':'Masquer les statistiques';button.querySelector('b').textContent=collapsed?'⌄':'⌃';localStorage.setItem('fives-profile-stats-collapsed',String(collapsed))};setProfileStats(localStorage.getItem('fives-profile-stats-collapsed')==='true');$('#profileStatsToggle').onclick=()=>setProfileStats($('#profileStatsToggle').getAttribute('aria-expanded')==='true');
 if(p.fut_card_url)$('#playerDetailBody .player-history').insertAdjacentHTML('beforebegin',`<section class="fut-card-section"><p class="eyebrow">CARTE FUT</p><img src="${esc(p.fut_card_url)}" alt="Carte FUT de ${esc(playerLabel(p))}" loading="lazy"></section>`);
 if(admin(false)){let avatarLabel=$('#avatarUrl')?.closest('label');avatarLabel?.insertAdjacentHTML('afterend','<div class="avatar-upload compact-upload" id="editAvatarDrop" tabindex="0" role="button" aria-label="Déposer ou choisir une nouvelle photo"><input id="editAvatarFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><img class="avatar-upload-preview" alt="Aperçu de la photo" hidden><div><span>📷</span><b>Glisse une nouvelle photo ici</b><small>ou clique pour la sélectionner · 5 Mo max.</small></div></div>');bindAvatarDrop($('#editAvatarDrop'),$('#editAvatarFile'),$('#avatarUrl'));if(p.avatar_url){let zone=$('#editAvatarDrop'),img=zone.querySelector('.avatar-upload-preview');img.src=p.avatar_url;img.hidden=false;zone.classList.add('has-file');zone.querySelector('b').textContent='Photo actuelle';zone.querySelector('small').textContent='Dépose une nouvelle image pour la remplacer'}let positionLabel=$('#detailPosition')?.closest('label');positionLabel?.insertAdjacentHTML('beforebegin',`<div class="fut-card-editor"><p class="eyebrow">CARTE FUT</p><input id="futCardUrl" type="hidden" value="${esc(p.fut_card_url||'')}"><div class="avatar-upload fut-card-upload" id="futCardDrop" tabindex="0" role="button" aria-label="Déposer ou choisir une carte FUT"><input id="futCardFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><img class="avatar-upload-preview" alt="Aperçu de la carte FUT" hidden><div><span>🃏</span><b>Glisse la carte FUT ici</b><small>ou clique pour la sélectionner · enregistrée automatiquement</small></div></div></div>`);let zone=$('#futCardDrop');zone.dataset.objectPath=`players/${p.id}/fut-card.webp`;zone.dataset.playerId=p.id;bindFutCardDrop(zone,$('#futCardFile'),$('#futCardUrl'));if(p.fut_card_url){let img=zone.querySelector('.avatar-upload-preview');img.src=p.fut_card_url;img.hidden=false;zone.classList.add('has-file');zone.querySelector('b').textContent='Carte FUT actuelle';zone.querySelector('small').textContent='Dépose une nouvelle image pour la remplacer'}}
@@ -922,7 +923,7 @@ function matchStatLeaders(match){
     let best=Math.max(0,...players.map(name=>+match[field]?.[name]||0));
     if(!best)return `<span>${icon} ${label} <b>—</b></span>`;
     let leaders=players.filter(name=>(+match[field]?.[name]||0)===best).map(labelForName);
-    return `<span>${icon} ${label} <b>${esc(leaders.join(', '))}</b><small>${shown(best,field==='goals'?' but':' passe dé.')}</small></span>`;
+    return `<span>${icon} ${label} <b>${esc(leaders.join(', '))}</b><small>${shown(best,field==='goals'?' '+goalWord(best):' passe dé.')}</small></span>`;
   };
   return `<div class="match-stat-leaders">${build('goals','⚽','Meilleur buteur')}${build('assists','🎯','Meilleur passeur')}</div>`;
 }
@@ -1109,7 +1110,7 @@ function renderHomeDashboard(st=stats()){
     : [];
   const shirtLabels = losingShirts.map(([, label]) => label).join(', ');
   const shirtLabel = losingShirts.length > 1 ? 'Ex æquo' : shirtLabels || '—';
-  pulse.innerHTML=`<div><b>${money}</b><small>dépensés dans les fives</small></div><div><b>${shown(completed.length)}</b><small>match${completed.length>1?'s':''} joué${completed.length>1?'s':''}</small></div><div><b>${shown(data.players.length)}</b><small>joueur${data.players.length>1?'s':''} inscrit${data.players.length>1?'s':''}</small></div><div><b>${shown(totalGoals)}</b><small>buts enregistrés</small></div><div><b>${completed.length?averageGoals.toFixed(1).replace('.',','):'—'}</b><small>buts par match</small></div><div><b>${activePlayers.length?averageMoney:'—'}</b><small>budget moyen par joueur</small></div><div><b>${shown(draws)}</b><small>match${draws>1?'s':''} nul${draws>1?'s':''}</small></div><div><b>${completed.length?averageGap.toFixed(1).replace('.',','):'—'}</b><small>écart moyen au score</small></div><div><b>${shown(mostGoals)}</b><small>record de buts en un match</small></div><div><b>${biggestUpset === null ? '—' : shown(biggestUpset) + ' %'}</b><small>Plus grosse surprise</small></div><div><b>${predictedMatchCount ? shown(Math.round(confirmedPredictions/predictedMatchCount*100)) + ' %' : '—'}</b><small>pronostics confirmés</small></div><div title="${esc(shirtLabels)}"><b class="home-pulse-shirt">${esc(shirtLabel)}</b><small>${maxShirtLosses ? `${shown(maxShirtLosses)} défaite${maxShirtLosses > 1 ? 's' : ''}${losingShirts.length > 1 ? ` · ${esc(shirtLabels)}` : ''}` : 'Maillot le plus battu'}</small></div>`;
+  pulse.innerHTML=`<div><b>${money}</b><small>dépensés dans les fives</small></div><div><b>${shown(completed.length)}</b><small>match${completed.length>1?'s':''} joué${completed.length>1?'s':''}</small></div><div><b>${shown(data.players.length)}</b><small>joueur${data.players.length>1?'s':''} inscrit${data.players.length>1?'s':''}</small></div><div><b>${shown(totalGoals)}</b><small>${goalWord(totalGoals)} enregistré${totalGoals>1?'s':''}</small></div><div><b>${completed.length?averageGoals.toFixed(1).replace('.',','):'—'}</b><small>${goalWord(averageGoals)} par match</small></div><div><b>${activePlayers.length?averageMoney:'—'}</b><small>budget moyen par joueur</small></div><div><b>${shown(draws)}</b><small>match${draws>1?'s':''} nul${draws>1?'s':''}</small></div><div><b>${completed.length?averageGap.toFixed(1).replace('.',','):'—'}</b><small>écart moyen au score</small></div><div><b>${shown(mostGoals)}</b><small>record de buts en un match</small></div><div><b>${biggestUpset === null ? '—' : shown(biggestUpset) + ' %'}</b><small>Plus grosse surprise</small></div><div><b>${predictedMatchCount ? shown(Math.round(confirmedPredictions/predictedMatchCount*100)) + ' %' : '—'}</b><small>pronostics confirmés</small></div><div title="${esc(shirtLabels)}"><b class="home-pulse-shirt">${esc(shirtLabel)}</b><small>${maxShirtLosses ? `${shown(maxShirtLosses)} défaite${maxShirtLosses > 1 ? 's' : ''}${losingShirts.length > 1 ? ` · ${esc(shirtLabels)}` : ''}` : 'Maillot le plus battu'}</small></div>`;
   leaders.setAttribute('aria-label','Cartes des trophées de la saison. Fais défiler verticalement pour les consulter.');
   leaders.innerHTML=$('#trophyGrid')?.innerHTML||'<p class="muted">Les cartes de trophées apparaîtront après le premier match.</p>';
   let record=recordCardsTable()[0],recordMarkup=record?`<button type="button" class="record-summary-card"><span>🏅</span>${avatar(record,'trophy-avatar')}<div><small>LE PLUS DE RECORDS</small><b>${esc(playerLabel(record))}</b><em>${shown(record.recordCards)} carte${record.recordCards>1?'s':''} de record</em></div><i>Voir le classement →</i></button>`:'<p class="muted">Le détenteur de records apparaîtra après les premiers matchs.</p>';
@@ -1577,240 +1578,6 @@ document.querySelectorAll('.brand[href="#accueil"], .footer-brand[href="#accueil
     window.scrollTo({top:0, behavior:'smooth'});
   });
 });
-
-/* Équipes type — composition et placements personnalisables par les administrateurs. */
-let bestFiveConfigurations={},bestFiveConfigurationsReady=false,bestFiveEditorState=null;
-const bestFiveDefaultPoints=[[50,85],[50,67],[50,48],[28,25],[72,25]];
-const bestFivePlayerById=id=>data.players.find(player=>String(player.id)===String(id));
-function bestFivePoint(id,index,positions={}){let point=positions[id]||bestFiveDefaultPoints[index]||[50,50];return{x:clamp(+point.x||50,6,94),y:clamp(+point.y||50,7,93)}}
-function bestFivePitchMarkup(players,positions={}){let markings='<i class="pitch-box top"></i><i class="pitch-box bottom"></i>';return markings+players.map((player,index)=>{let point=bestFivePoint(player.id,index,positions);return `<button class="best-five-player best-five-manual-player" type="button" data-player="${esc(player.name)}" data-best-five-id="${esc(player.id)}" style="--position-color:${positionMeta[player.position||'polyvalent'].color};left:${point.x}%;top:${point.y}%" aria-label="Voir la fiche de ${esc(playerLabel(player))}"><span class="lineup-avatar">${player.avatar_url?`<img src="${esc(player.avatar_url)}" alt="" loading="lazy">`:esc(player.name?.[0]||'?')}</span><b>${esc(playerLabel(player))}${player.injured?' 🏥':''}</b></button>`}).join('')}
-function bestFiveChance(players,reference){if(players.length!==5)return'Équipe incomplète';let average=players.reduce((total,player)=>total+strength(player.name),0)/players.length,league=reference.filter(player=>player.m>0),leagueAverage=league.length?league.reduce((total,player)=>total+strength(player.name),0)/league.length:average;return`${shown(clamp(Math.round(100/(1+Math.exp(-(average-leagueAverage)/14))),8,92),'%')} de chance de gagner`}
-async function loadBestFiveConfigurations(){if(!cloud||!activeLeagueId)return;let query=await db.from('best_five_configurations').select('team,player_ids,positions').eq('league_id',activeLeagueId);if(query.error){bestFiveConfigurationsReady=false;console.warn('Équipes type personnalisées indisponibles :',query.error.message);return}bestFiveConfigurationsReady=true;bestFiveConfigurations=Object.fromEntries((query.data||[]).map(row=>[row.team,{playerIds:row.player_ids||[],positions:row.positions||{}}]));}
-function customBestFive(team){let config=bestFiveConfigurations[team];if(!config)return null;let players=config.playerIds.map(bestFivePlayerById).filter(Boolean);return players.length?{players,positions:config.positions||{}}:null}
-const renderBestFiveBeforeCustomisation=renderBestFive;
-renderBestFive=function(st){
-  renderBestFiveBeforeCustomisation(st);
-  let custom=customBestFive(selectedBestFiveTeam),pitch=$('#bestFivePitch'),chance=$('#bestFiveWinChance');
-  if(custom&&pitch){pitch.innerHTML=bestFivePitchMarkup(custom.players,custom.positions);if(chance)chance.textContent=bestFiveChance(custom.players,st);$('#bestFiveTeamNote').textContent=`Composition personnalisée par les administrateurs · ${custom.players.length}/5 joueurs.`}
-  if(selectedBestFiveTeam==='A'&&custom){homeBestFiveMarkup=pitch.innerHTML;homeBestFiveChance=chance?.textContent||''}
-  let section=$('#bestFiveView .best-five-section');if(section){let trigger=$('#bestFiveEditBtn');if(admin(false)){if(!trigger){trigger=document.createElement('button');trigger.id='bestFiveEditBtn';trigger.type='button';trigger.className='secondary compact best-five-editor-trigger';section.querySelector('#bestFiveTeamNote')?.insertAdjacentElement('afterend',trigger)}trigger.textContent=`✏️ Modifier l’équipe ${selectedBestFiveTeam}`;trigger.onclick=()=>openBestFiveEditor(selectedBestFiveTeam,st)}else trigger?.remove()}
-};
-function ensureBestFiveEditor(){
-  if($('#bestFiveEditorDialog'))return;
-  document.body.insertAdjacentHTML('beforeend',`<dialog id="bestFiveEditorDialog"><div class="modal best-five-editor-modal"><button class="close" type="button" aria-label="Fermer">×</button><p class="eyebrow">ÉQUIPE TYPE</p><h2 id="bestFiveEditorTitle">Modifier la composition</h2><p class="muted">Choisis exactement cinq joueurs puis glisse-les sur le terrain. Les positions sont enregistrées pour toute la ligue.</p><div class="best-five-editor-layout"><aside class="best-five-editor-roster"><h3>Joueurs disponibles</h3><p>Un clic ajoute ou retire un joueur. Les cinq joueurs choisis apparaissent sur le terrain.</p><div id="bestFiveEditorList" class="best-five-editor-list"></div></aside><div><div id="bestFiveEditorPitch" class="five-pitch best-five-editor-pitch"></div><p class="best-five-editor-hint"><b id="bestFiveEditorCount">0</b> / 5 joueurs sélectionnés · glisse un joueur pour modifier son placement.</p></div></div><div class="modal-actions"><button id="bestFiveEditorCancel" class="secondary" type="button">Annuler</button><button id="bestFiveEditorSave" class="primary" type="button">Valider l’équipe</button></div></div></dialog>`);
-  let dialog=$('#bestFiveEditorDialog');dialog.querySelector('.close').onclick=()=>dialog.close();dialog.onclick=event=>{if(event.target===dialog)dialog.close()};$('#bestFiveEditorCancel').onclick=()=>dialog.close();$('#bestFiveEditorSave').onclick=saveBestFiveConfiguration;
-}
-function renderBestFiveEditor(){
-  let state=bestFiveEditorState;if(!state)return;let locked=new Set(state.team==='B'?(bestFiveConfigurations.A?.playerIds||[]):[]),eligible=stats().filter(player=>player.m>=5&&!locked.has(player.id));
-  $('#bestFiveEditorList').innerHTML=eligible.map(player=>{let selected=state.playerIds.includes(player.id);return `<button class="best-five-editor-player" type="button" data-best-five-editor-player="${esc(player.id)}" aria-pressed="${selected}">${avatar(player,'mini-avatar')}<span>${esc(playerLabel(player))}</span><em>${selected?'Retirer':'Ajouter'}</em></button>`}).join('')||'<p class="muted">Aucun joueur éligible.</p>';
-  $('#bestFiveEditorCount').textContent=state.playerIds.length;let players=state.playerIds.map(bestFivePlayerById).filter(Boolean),pitch=$('#bestFiveEditorPitch');pitch.innerHTML=bestFivePitchMarkup(players,state.positions);let dragged='';
-  pitch.ondragover=event=>event.preventDefault();pitch.ondrop=event=>{event.preventDefault();placeBestFiveEditorPlayer(event.dataTransfer?.getData('text/best-five-player')||dragged,event.clientX,event.clientY);dragged=''};
-  pitch.querySelectorAll('.best-five-manual-player').forEach(token=>{let id=bestFivePlayerById(data.players.find(player=>player.name===token.dataset.player)?.id||'')?.id||data.players.find(player=>player.name===token.dataset.player)?.id;token.draggable=true;token.ondragstart=event=>{dragged=id;event.dataTransfer.setData('text/best-five-player',id)};token.onpointerdown=event=>{if(event.pointerType==='mouse')return;token.setPointerCapture(event.pointerId);let move=pointer=>placeBestFiveEditorPlayer(id,pointer.clientX,pointer.clientY,false),stop=()=>{try{token.releasePointerCapture(event.pointerId)}catch(_){ }renderBestFiveEditor()};token.onpointermove=move;token.onpointerup=stop;token.onpointercancel=stop}});
-  $$('#bestFiveEditorList [data-best-five-editor-player]').forEach(button=>button.onclick=()=>{let id=button.dataset.bestFiveEditorPlayer;if(state.playerIds.includes(id)){state.playerIds=state.playerIds.filter(value=>value!==id);delete state.positions[id]}else if(state.playerIds.length<5){state.playerIds.push(id);let point=bestFiveDefaultPoints[state.playerIds.length-1];state.positions[id]={x:point[0],y:point[1]}}else return toast('Une équipe type contient cinq joueurs.');renderBestFiveEditor()});
-}
-function placeBestFiveEditorPlayer(id,clientX,clientY,redraw=true){let state=bestFiveEditorState,pitch=$('#bestFiveEditorPitch');if(!state||!id||!pitch)return;let rect=pitch.getBoundingClientRect();state.positions[id]={x:Math.round(clamp((clientX-rect.left)/rect.width*100,6,94)),y:Math.round(clamp((clientY-rect.top)/rect.height*100,7,93))};if(redraw)renderBestFiveEditor()}
-function openBestFiveEditor(team,st){if(!admin())return;if(!bestFiveConfigurationsReady&&cloud)return toast('La configuration des équipes type n’est pas encore disponible.');ensureBestFiveEditor();let custom=customBestFive(team),autoPlayers=[];if(!custom){let pitch=$('#bestFivePitch');autoPlayers=[...pitch.querySelectorAll('[data-player]')].map(node=>player(node.dataset.player)).filter(Boolean)}bestFiveEditorState={team,playerIds:(custom?.players||autoPlayers).map(player=>String(player.id)),positions:{...(custom?.positions||{})}};bestFiveEditorState.playerIds.forEach((id,index)=>bestFiveEditorState.positions[id]??={x:bestFiveDefaultPoints[index][0],y:bestFiveDefaultPoints[index][1]});$('#bestFiveEditorTitle').textContent=`Modifier l’équipe type ${team}`;renderBestFiveEditor();$('#bestFiveEditorDialog').showModal()}
-async function saveBestFiveConfiguration(){let state=bestFiveEditorState;if(!state||state.playerIds.length!==5)return toast('Sélectionne exactement cinq joueurs.');let record={league_id:activeLeagueId,team:state.team,player_ids:state.playerIds,positions:state.positions,updated_at:new Date().toISOString()};$('#bestFiveEditorSave').disabled=true;try{if(cloud){let saved=await db.from('best_five_configurations').upsert(record,{onConflict:'league_id,team'});if(saved.error)throw saved.error}bestFiveConfigurations[state.team]={playerIds:[...state.playerIds],positions:{...state.positions}};$('#bestFiveEditorDialog').close();render();toast(`Équipe type ${state.team} enregistrée.`)}catch(error){toast(error.message||'Impossible d’enregistrer l’équipe type.')}finally{$('#bestFiveEditorSave').disabled=false}}
-const cloudLoadBeforeBestFiveConfigurations=cloudLoad;
-cloudLoad=async function(){await cloudLoadBeforeBestFiveConfigurations();await loadBestFiveConfigurations();render()};
-
-/* Les cinq joueurs sont toujours calculés automatiquement : seul leur placement est modifiable. */
-const renderBestFiveForPositionOnly=renderBestFive;
-renderBestFive=function(st){
-  let pitch=$('#bestFivePitch'),chance=$('#bestFiveWinChance');if(!pitch)return;
-  let eligible=st.filter(player=>player.m>=5);
-  renderBestFiveBase(eligible,st);
-  let teamAPlayers=[...pitch.querySelectorAll('[data-player]')].map(node=>player(node.dataset.player)).filter(Boolean),teamAMarkup=pitch.innerHTML,teamAChance=chance?.textContent||'';
-  let configA=bestFiveConfigurations.A;if(configA&&teamAPlayers.length){teamAMarkup=bestFivePitchMarkup(teamAPlayers,configA.positions||{});teamAChance=bestFiveChance(teamAPlayers,st)}
-  let teamAIds=new Set(teamAPlayers.map(player=>player.id)),remaining=eligible.filter(player=>!teamAIds.has(player.id)),displayPlayers=teamAPlayers,config=configA;
-  if(selectedBestFiveTeam==='B'){renderBestFiveBase(remaining,st);displayPlayers=[...pitch.querySelectorAll('[data-player]')].map(node=>player(node.dataset.player)).filter(Boolean);config=bestFiveConfigurations.B;if(config&&displayPlayers.length){pitch.innerHTML=bestFivePitchMarkup(displayPlayers,config.positions||{});if(chance)chance.textContent=bestFiveChance(displayPlayers,st)}}else if(configA&&teamAPlayers.length){pitch.innerHTML=teamAMarkup;if(chance)chance.textContent=teamAChance}
-  homeBestFiveMarkup=teamAMarkup;homeBestFiveChance=teamAChance;
-  $('#bestFiveTitle').textContent=selectedBestFiveTeam==='A'?'Équipe type A':'Équipe type B';
-  $('#bestFiveTeamNote').textContent=selectedBestFiveTeam==='B'?(remaining.length<5?`Équipe incomplète : ${remaining.length} joueur${remaining.length>1?'s':''} disponible${remaining.length>1?'s':''} après l’équipe A. Il faut au moins 10 joueurs éligibles pour deux équipes complètes.`:'Les cinq meilleurs joueurs restants sont sélectionnés automatiquement.'):('Les cinq meilleurs joueurs sont sélectionnés automatiquement. Les administrateurs peuvent uniquement modifier leur placement.');
-  $$('[data-best-five-team]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.bestFiveTeam===selectedBestFiveTeam)));
-  let section=$('#bestFiveView .best-five-section'),trigger=$('#bestFiveEditBtn');if(section&&admin(false)){if(!trigger){trigger=document.createElement('button');trigger.id='bestFiveEditBtn';trigger.type='button';trigger.className='secondary compact best-five-editor-trigger';section.querySelector('#bestFiveTeamNote')?.insertAdjacentElement('afterend',trigger)}trigger.textContent=`✏️ Replacer les joueurs · équipe ${selectedBestFiveTeam}`;trigger.onclick=()=>openBestFivePositionEditor(selectedBestFiveTeam,displayPlayers)}else trigger?.remove();
-};
-function renderBestFivePositionEditor(){
-  let state=bestFiveEditorState;if(!state)return;let players=state.playerIds.map(bestFivePlayerById).filter(Boolean),pitch=$('#bestFiveEditorPitch');
-  $('#bestFiveEditorCount').textContent=players.length;pitch.innerHTML=bestFivePitchMarkup(players,state.positions);let dragged='';
-  pitch.ondragover=event=>event.preventDefault();pitch.ondrop=event=>{event.preventDefault();placeBestFiveEditorPlayer(event.dataTransfer?.getData('text/best-five-player')||dragged,event.clientX,event.clientY);dragged=''};
-  pitch.querySelectorAll('.best-five-manual-player').forEach(token=>{let found=player(token.dataset.player),id=found?.id;if(!id)return;token.draggable=true;token.ondragstart=event=>{dragged=id;event.dataTransfer.setData('text/best-five-player',id)};token.onpointerdown=event=>{if(event.pointerType==='mouse')return;token.setPointerCapture(event.pointerId);let move=pointer=>placeBestFiveEditorPlayer(id,pointer.clientX,pointer.clientY,false),stop=()=>{try{token.releasePointerCapture(event.pointerId)}catch(_){ }renderBestFivePositionEditor()};token.onpointermove=move;token.onpointerup=stop;token.onpointercancel=stop}});
-}
-function openBestFivePositionEditor(team,players){if(!admin())return;if(!bestFiveConfigurationsReady&&cloud)return toast('La configuration des équipes type n’est pas encore disponible.');ensureBestFiveEditor();let dialog=$('#bestFiveEditorDialog'),layout=dialog.querySelector('.best-five-editor-layout'),roster=dialog.querySelector('.best-five-editor-roster');layout.classList.add('position-only');roster.hidden=true;dialog.querySelector('.muted').textContent='Les cinq meilleurs joueurs sont sélectionnés automatiquement. Glisse-les sur le terrain pour enregistrer leur placement.';dialog.querySelector('.best-five-editor-hint').innerHTML='<b>5</b> joueurs sélectionnés automatiquement · glisse un joueur pour modifier son placement.';let positions={...(bestFiveConfigurations[team]?.positions||{})};bestFiveEditorState={team,playerIds:players.map(player=>String(player.id)),positions};bestFiveEditorState.playerIds.forEach((id,index)=>bestFiveEditorState.positions[id]??={x:bestFiveDefaultPoints[index][0],y:bestFiveDefaultPoints[index][1]});$('#bestFiveEditorTitle').textContent=`Replacer les joueurs · équipe ${team}`;renderBestFivePositionEditor();dialog.showModal()}
-saveBestFiveConfiguration=async function(){let state=bestFiveEditorState;if(!state||state.playerIds.length!==5)return toast('La sélection automatique doit contenir cinq joueurs.');let record={league_id:activeLeagueId,team:state.team,player_ids:state.playerIds,positions:state.positions,updated_at:new Date().toISOString()};$('#bestFiveEditorSave').disabled=true;try{if(cloud){let saved=await db.from('best_five_configurations').upsert(record,{onConflict:'league_id,team'});if(saved.error)throw saved.error}bestFiveConfigurations[state.team]={playerIds:[...state.playerIds],positions:{...state.positions}};$('#bestFiveEditorDialog').close();render();toast(`Placement de l’équipe type ${state.team} enregistré.`)}catch(error){toast(error.message||'Impossible d’enregistrer le placement.')}finally{$('#bestFiveEditorSave').disabled=false}};
-
-const openBestFivePositionEditorSafely=openBestFivePositionEditor;
-openBestFivePositionEditor=function(team,players){
-  try{bestFiveConfigurationsReady=true;openBestFivePositionEditorSafely(team,players)}catch(error){console.error('Ouverture de l’éditeur équipe type',error);toast(`Éditeur : ${error.message||'erreur inconnue'}`)}};
-const renderBestFiveWithReliableEditor=renderBestFive;
-renderBestFive=function(st){
-  renderBestFiveWithReliableEditor(st);
-  let trigger=$('#bestFiveEditBtn');
-  if(trigger)trigger.onclick=event=>{event.preventDefault();let players=[...$('#bestFivePitch').querySelectorAll('[data-player]')].map(node=>player(node.dataset.player)).filter(Boolean);openBestFivePositionEditor(selectedBestFiveTeam,players)};
-};
-
-/* Éditeur de placement : fenêtre présente dès le chargement pour éviter toute
-   dépendance à une injection dynamique de HTML au moment du clic. */
-function closeBestFivePositionEditor(){
-  const dialog=$('#bestFiveEditorDialog');
-  if(dialog?.open)dialog.close();
-}
-function bindBestFivePositionEditor(){
-  const dialog=$('#bestFiveEditorDialog');
-  if(!dialog||dialog.dataset.bound==='true')return;
-  dialog.dataset.bound='true';
-  $('#bestFiveEditorClose').onclick=closeBestFivePositionEditor;
-  $('#bestFiveEditorCancel').onclick=closeBestFivePositionEditor;
-  dialog.addEventListener('click',event=>{if(event.target===dialog)closeBestFivePositionEditor()});
-  $('#bestFiveEditorSave').onclick=()=>saveBestFiveConfiguration();
-}
-openBestFivePositionEditor=function(team,players){
-  if(!admin())return;
-  const dialog=$('#bestFiveEditorDialog');
-  if(!dialog)return toast('L’éditeur est indisponible. Actualise la page puis réessaie.');
-  bindBestFivePositionEditor();
-  const selected=(players||[]).filter(Boolean);
-  if(selected.length!==5)return toast('L’équipe type doit contenir cinq joueurs avant de modifier leur placement.');
-  const positions={...(bestFiveConfigurations[team]?.positions||{})};
-  bestFiveEditorState={team,playerIds:selected.map(item=>String(item.id)),positions};
-  bestFiveEditorState.playerIds.forEach((id,index)=>{
-    if(!bestFiveEditorState.positions[id]){
-      const point=bestFiveDefaultPoints[index]||[50,50];
-      bestFiveEditorState.positions[id]={x:point[0],y:point[1]};
-    }
-  });
-  $('#bestFiveEditorTitle').textContent=`Replacer les joueurs · équipe ${team}`;
-  $('#bestFiveEditorDescription').textContent='Les cinq meilleurs joueurs sont sélectionnés automatiquement. Glisse-les sur le terrain pour enregistrer leur placement.';
-  renderBestFivePositionEditor();
-  if(!dialog.open)dialog.showModal();
-};
-
-/* Le placement se fait directement sur le terrain de l'équipe type. */
-let bestFivePlacementMode=false;
-function bestFiveVisiblePlayers(){
-  const pitch=$('#bestFivePitch');
-  if(!pitch)return [];
-  return [...pitch.querySelectorAll('[data-best-five-id], [data-player]')]
-    .map(token=>token.dataset.bestFiveId?bestFivePlayerById(token.dataset.bestFiveId):player(token.dataset.player))
-    .filter(Boolean);
-}
-function bestFivePlacementActions(){
-  const section=$('#bestFiveView .best-five-section');
-  if(!section)return null;
-  let actions=$('#bestFivePlacementActions');
-  if(!actions){
-    actions=document.createElement('div');
-    actions.id='bestFivePlacementActions';
-    actions.className='best-five-placement-actions';
-    section.querySelector('#bestFiveEditBtn')?.insertAdjacentElement('afterend',actions);
-  }
-  return actions;
-}
-function renderBestFiveInlinePlacement(){
-  const pitch=$('#bestFivePitch'),state=bestFiveEditorState;
-  if(!pitch||!state)return;
-  const players=state.playerIds.map(bestFivePlayerById).filter(Boolean);
-  pitch.innerHTML=bestFivePitchMarkup(players,state.positions);
-  pitch.classList.add('best-five-placement-active');
-  let draggedId='';
-  pitch.ondragover=event=>event.preventDefault();
-  pitch.ondrop=event=>{
-    event.preventDefault();
-    const id=event.dataTransfer?.getData('text/best-five-player')||draggedId;
-    placeBestFiveInlinePlayer(id,event.clientX,event.clientY);
-    draggedId='';
-  };
-  pitch.querySelectorAll('[data-best-five-id]').forEach(token=>{
-    const id=token.dataset.bestFiveId;
-    token.draggable=true;
-    token.ondragstart=event=>{draggedId=id;event.dataTransfer?.setData('text/best-five-player',id)};
-    token.onclick=event=>event.preventDefault();
-    token.onpointerdown=event=>{
-      event.preventDefault();
-      token.setPointerCapture?.(event.pointerId);
-      const move=pointer=>placeBestFiveInlinePlayer(id,pointer.clientX,pointer.clientY,false);
-      const stop=()=>{
-        token.removeEventListener('pointermove',move);
-        token.removeEventListener('pointerup',stop);
-        token.removeEventListener('pointercancel',stop);
-        renderBestFiveInlinePlacement();
-      };
-      token.addEventListener('pointermove',move);
-      token.addEventListener('pointerup',stop);
-      token.addEventListener('pointercancel',stop);
-    };
-  });
-}
-function placeBestFiveInlinePlayer(id,clientX,clientY,redraw=true){
-  const pitch=$('#bestFivePitch'),state=bestFiveEditorState;
-  if(!pitch||!state||!id)return;
-  const rect=pitch.getBoundingClientRect();
-  if(!rect.width||!rect.height)return;
-  state.positions[id]={
-    x:Math.round(clamp((clientX-rect.left)/rect.width*100,6,94)),
-    y:Math.round(clamp((clientY-rect.top)/rect.height*100,7,93))
-  };
-  if(redraw)renderBestFiveInlinePlacement();
-  else{
-    const token=pitch.querySelector(`[data-best-five-id="${CSS.escape(String(id))}"]`);
-    if(token){token.style.left=`${state.positions[id].x}%`;token.style.top=`${state.positions[id].y}%`;}
-  }
-}
-function cancelBestFiveInlinePlacement(){
-  bestFivePlacementMode=false;
-  bestFiveEditorState=null;
-  render();
-}
-async function saveBestFiveInlinePlacement(){
-  const state=bestFiveEditorState;
-  if(!state||state.playerIds.length!==5)return toast('L’équipe type doit contenir cinq joueurs.');
-  const save=$('#bestFivePlacementSave');
-  if(save)save.disabled=true;
-  try{
-    const record={league_id:activeLeagueId,team:state.team,player_ids:state.playerIds,positions:state.positions,updated_at:new Date().toISOString()};
-    if(cloud){const result=await db.from('best_five_configurations').upsert(record,{onConflict:'league_id,team'});if(result.error)throw result.error;}
-    bestFiveConfigurations[state.team]={playerIds:[...state.playerIds],positions:{...state.positions}};
-    bestFivePlacementMode=false;
-    bestFiveEditorState=null;
-    render();
-    toast(`Placement de l’équipe type ${state.team} enregistré.`);
-  }catch(error){toast(error.message||'Impossible d’enregistrer le placement.');}
-  finally{if(save)save.disabled=false;}
-}
-function startBestFiveInlinePlacement(){
-  if(!admin())return;
-  const players=bestFiveVisiblePlayers();
-  if(players.length!==5)return toast('L’équipe type doit contenir cinq joueurs avant de modifier leur placement.');
-  const team=selectedBestFiveTeam;
-  const positions={...(bestFiveConfigurations[team]?.positions||{})};
-  bestFiveEditorState={team,playerIds:players.map(item=>String(item.id)),positions};
-  bestFiveEditorState.playerIds.forEach((id,index)=>{
-    if(!bestFiveEditorState.positions[id]){const point=bestFiveDefaultPoints[index]||[50,50];bestFiveEditorState.positions[id]={x:point[0],y:point[1]};}
-  });
-  bestFivePlacementMode=true;
-  renderBestFiveInlinePlacement();
-  const actions=bestFivePlacementActions();
-  if(actions){
-    actions.hidden=false;
-    actions.innerHTML='<span>Glisse les joueurs directement sur le terrain, puis valide.</span><div><button id="bestFivePlacementCancel" class="secondary compact" type="button">Annuler</button><button id="bestFivePlacementSave" class="primary compact" type="button">Valider le placement</button></div>';
-    $('#bestFivePlacementCancel').onclick=cancelBestFiveInlinePlacement;
-    $('#bestFivePlacementSave').onclick=saveBestFiveInlinePlacement;
-  }
-  const trigger=$('#bestFiveEditBtn');
-  if(trigger){trigger.disabled=true;trigger.hidden=true;}
-}
-const renderBestFiveWithInlinePlacement=renderBestFive;
-renderBestFive=function(st){
-  renderBestFiveWithInlinePlacement(st);
-  const trigger=$('#bestFiveEditBtn'),actions=bestFivePlacementActions();
-  if(trigger){
-    trigger.hidden=bestFivePlacementMode;
-    trigger.disabled=bestFivePlacementMode;
-    trigger.onclick=event=>{event.preventDefault();startBestFiveInlinePlacement();};
-  }
-  if(actions&&!bestFivePlacementMode){actions.hidden=true;actions.innerHTML='';}
-  if(bestFivePlacementMode)renderBestFiveInlinePlacement();
-};
 
 const renderMatchCardBeforeUnassignedTeams = renderMatchCard;
 renderMatchCard = function(match) {
