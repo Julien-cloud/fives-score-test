@@ -4,3 +4,11 @@ html[data-theme="dark"] .league-highlight,html[data-theme="dark"] .league-finale
 
 /* Bannières communes aux espaces Matchs, Joueurs et Composer. */
 .feature-intro{margin-bottom:24px}.feature-intro .league-ball{font-size:72px}.feature-intro+.section-heading{margin-top:0}@media(max-width:620px){.feature-intro{margin-bottom:18px}.feature-intro .league-ball{font-size:46px}}
+
+.algorithm-detail { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:12px; }
+.algorithm-detail summary { cursor:pointer; font-weight:800; line-height:1.5; }
+.algorithm-detail .table-wrap { margin:12px 0; }
+.algorithm-detail table { width:100%; min-width:440px; font-size:12px; }
+.algorithm-detail th, .algorithm-detail td { padding:9px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); }
+.algorithm-detail code { white-space:normal; overflow-wrap:anywhere; font-size:.9em; }
+#ligue-algorithmes > div { min-width:0; }
