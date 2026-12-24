@@ -1596,3 +1596,11 @@ renderMatchCard = function(match) {
 
 const statsBeforePredictionCards = stats;
 stats = function() { return predictionPlayerStats(statsBeforePredictionCards(), data.matches); };
+
+const drawMatchBeforePreservingMotm = drawMatch;
+drawMatch = function() {
+  const motm = $('#motm');
+  const selected = motm.value;
+  drawMatchBeforePreservingMotm();
+  motm.value = [...motm.options].some(option => option.value === selected) ? selected : '';
+};
