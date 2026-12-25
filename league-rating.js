@@ -22,6 +22,8 @@
     }
     return (low+high)/2;
   }
+  // Échelle fixe de présentation ; jamais utilisée pour les compositions.
+  const displayScore = mean => 100 / (1 + Math.exp(-(mean - 50) / 20));
   function percentages(forecast) {
     const entries = ['A','N','B'].map(key => ({key,value:100*forecast[key]}));
     const result = Object.fromEntries(entries.map(({key,value})=>[key,Math.floor(value)]));
@@ -194,7 +196,7 @@
       candidates:models.map((model,i)=>({beta:model.options.beta,dailyVariance:model.options.dailyVariance,brier:priorCount?totals[i]/priorCount:null})),
       calibration:bins.map(bin=>({...bin,expected:bin.count?bin.expected/bin.count:null,observed:bin.count?bin.observed/bin.count:null}))}};
   }
-  const api={VERSION,DEFAULTS,Model,fit,percentages,properScore,complete,cdf};
+  const api={VERSION,DEFAULTS,Model,fit,displayScore,percentages,properScore,complete,cdf};
   if(typeof module==='object'&&module.exports) module.exports=api;
   else root.LeagueRating=api;
 })(typeof globalThis==='object'?globalThis:this);

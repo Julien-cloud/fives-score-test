@@ -153,8 +153,13 @@ showTeams = function(teams) {
   root.querySelector('.odds').innerHTML=threeWayMarkup(collectiveForecast(teams.A,teams.B),teams);
   root.querySelectorAll('.generated-player').forEach((row,index)=>{
     const name=[...teams.A,...teams.B][index],estimate=collectiveSnapshot().model.player(name);
-    row.querySelector('small').title=mystery()?'Niveau masqué': 'Niveau estimé '+estimate.mean.toFixed(1)+' · incertitude ±'+(2*estimate.sigma).toFixed(1)+' · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers';
+    const score=row.querySelector('small');
+    const low=Math.round(LeagueRating.displayScore(estimate.mean-2*estimate.sigma));
+    const high=Math.round(LeagueRating.displayScore(estimate.mean+2*estimate.sigma));
+    score.textContent=shown(Math.round(LeagueRating.displayScore(estimate.mean)),'/100');
+    score.title=mystery()?'Note masquée':'Note indicative sur 100 · intervalle approximatif '+low+'–'+high+'/100 · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers';
   });
+  root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic dépend des équipes complètes et de l’incertitude.</p>');
   const uncertain=[...teams.A,...teams.B].filter(name=>collectiveSnapshot().model.player(name).sigma>8);
   if(uncertain.length) root.insertAdjacentHTML('beforeend','<p class="muted">'+uncertain.length+' joueur'+(uncertain.length>1?'s':'')+' au niveau encore incertain dans cette composition.</p>');
 };
@@ -217,7 +222,7 @@ openProfile = async function(name) {
   await openProfileBeforeCollective(name);
   const estimate=collectiveSnapshot().model.player(name);
   $('#playerDetailBody .profile-head')?.insertAdjacentHTML('afterend',
-    '<p class="collective-player-estimate"><b>Niveau collectif estimé '+Math.round(estimate.mean)+'</b> · incertitude ±'+(2*estimate.sigma).toFixed(1)+' · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers et '+estimate.opponents+' adversaires différents</p>');
+    '<p class="collective-player-estimate"><b>Note indicative '+Math.round(LeagueRating.displayScore(estimate.mean))+'/100</b> · intervalle approximatif '+Math.round(LeagueRating.displayScore(estimate.mean-2*estimate.sigma))+'–'+Math.round(LeagueRating.displayScore(estimate.mean+2*estimate.sigma))+'/100 · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers et '+estimate.opponents+' adversaires différents</p>');
 };
 
 // Conserver les métadonnées pendant les changements de mode et de joueurs.
@@ -251,10 +256,10 @@ openProfile=async function(name){
   // Retirer la probabilité individuelle heuristique, qui ne tient pas compte des équipes.
   $('#playerDetailBody [data-info-key="chance"]')?.closest('.metric')?.remove();
   const note=$('#playerDetailBody .model-note');
-  if(note)note.textContent='Le niveau estimé dépend des résultats collectifs, des partenaires et des adversaires. L’intervalle ±2 écarts-types est une incertitude approximative du modèle, pas une certitude sur le niveau réel.';
+  if(note)note.textContent='La note sur 100 est une conversion fixe du niveau interne, pas une probabilité de victoire. L’intervalle affiché transforme les bornes du niveau interne ±2 écarts-types ; il exprime une incertitude approximative du modèle.';
   if(mystery()){
     const estimate=$('#playerDetailBody .collective-player-estimate');
-    if(estimate)estimate.textContent='Niveau estimé masqué en mode mystère.';
+    if(estimate)estimate.textContent='Note indicative masquée en mode mystère.';
   }
 };
 

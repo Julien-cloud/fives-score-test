@@ -39,3 +39,12 @@ test('Débutants et invités distincts : a priori neutre ; référence partagée
  assert.equal(m.player('external:2').mean,50);assert.equal(m.player('nouveau').sigma,12);
  const p=m.predictReference(['a','b'],['a','b','c','d']);assert.ok(Math.abs(p.A+p.N+p.B-1)<1e-8);
 });
+
+test('La note sur 100 a une échelle fixe, monotone et indépendante du modèle',()=>{
+ assert.equal(R.displayScore(50),50);
+ assert.equal(Math.round(R.displayScore(40)),38);assert.equal(Math.round(R.displayScore(60)),62);
+ const m=new R.Model();const before=m.predict(['a','b'],['c','d']);
+ for(let mean=-200;mean<300;mean++){assert.ok(R.displayScore(mean)>=0&&R.displayScore(mean)<=100);assert.ok(R.displayScore(mean+1)>R.displayScore(mean));}
+ assert.deepEqual(m.predict(['a','b'],['c','d']),before);
+ const n=R.displayScore(60);m.player('nouveau');assert.equal(R.displayScore(60),n);
+});

@@ -16,6 +16,7 @@ test('Tous les modes ont une carte par joueur, gardiens séparés et niveau ind�
   assert.equal(JSON.stringify(result.before),JSON.stringify(result.after));
   for(const t of result.teams){assert.equal(t.A.length,5);assert.equal(t.B.length,5);assert.equal(new Set([...t.A,...t.B]).size,10);assert.notEqual(t.A.includes('p0'),t.A.includes('p1'));}
   a.run('showTeams(fair(data.players.map(p=>p.name)))');assert.equal(a.w.document.querySelectorAll('#builderResult .collective-forecast-bar i').length,3);
+  for(const score of a.w.document.querySelectorAll('#builderResult .generated-player>small')) assert.match(score.textContent,/^\d{1,3}\/100$/);
   assert.match(a.w.document.querySelector('#bestFiveWinChance').textContent,/Nul/);
  }finally{await a.close();}
 });
