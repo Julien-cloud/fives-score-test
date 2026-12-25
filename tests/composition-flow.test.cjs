@@ -37,10 +37,10 @@ test('Pronostic figé à la saisie et conservé après correction du résultat',
  }finally{await a.close();}
 });
 
-test('Rotation stricte maximise les associations inédites parmi les équipes admissibles',async()=>{
+test('Rotation maximise les associations inédites parmi les équipes admissibles',async()=>{
  const a=await app();try{
- const result=a.run(`(()=>{const names=data.players.map(p=>p.name);$('#rotationOpenComposer').checked=true;const team=rotationTeams(names),history=teammateHistory(data.matches),novelty=candidate=>[candidate.A,candidate.B].reduce((sum,side)=>sum+side.reduce((n,first,i)=>n+side.slice(i+1).filter(second=>!history.has(JSON.stringify([first,second].sort()))).length,0),0);return {actual:novelty(team),maximum:candidateTeams(names).reduce((n,c)=>Math.max(n,novelty(c)),0)}})()`);
- assert.equal(result.actual,result.maximum);
+ const result=a.run(`(()=>{const names=data.players.map(p=>p.name);const team=rotationTeams(names),history=teammateHistory(data.matches),novelty=candidate=>[candidate.A,candidate.B].reduce((sum,side)=>sum+side.reduce((n,first,i)=>n+side.slice(i+1).filter(second=>!history.has(JSON.stringify([first,second].sort()))).length,0),0);return {actual:novelty(team),maximum:candidateTeams(names).reduce((n,c)=>Math.max(n,novelty(c)),0)}})()`);
+ assert.equal(result.actual,result.maximum);assert.equal(a.w.document.querySelectorAll('.rotation-open-option').length,0);
  }finally{await a.close();}
 });
 test('Choisir un mode ne déplace pas la feuille ; proposer applique le mode choisi',async()=>{

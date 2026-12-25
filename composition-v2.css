@@ -5,8 +5,6 @@
 .collective-forecast-labels span{color:inherit!important}
 .collective-forecast-bar{display:flex;height:11px;width:100%;border-radius:8px;overflow:hidden;background:#7f8e98}
 .collective-forecast-bar i{display:block;height:100%;min-width:0;flex-shrink:0}
-.rotation-open-option{display:flex!important;gap:8px;align-items:center;font-size:12px;margin:10px 0}
-.rotation-open-option input{width:auto!important;flex:none}
 .match-quality-note{display:block;margin:10px 0;font-size:11px;opacity:.8}
 .collective-player-estimate{padding:14px;border:1px solid #6c9f8b;border-radius:12px;line-height:1.6}
 .match-quality-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}

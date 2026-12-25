@@ -129,13 +129,7 @@ rotationTeams = function(names) {
   const ratings=compositionRatings(names),history=teammateHistory(data.matches);
   const candidates=candidateTeams(names).map(candidate=>({...candidate,score:balance(candidate.A,candidate.B,ratings)}));
   if(!candidates.length) return random(names);
-  const minimum=candidates.reduce((value,candidate)=>Math.min(value,candidate.score),Infinity);
-  const allowOpen=$('#matchDialog').open ? $('#rotationOpenMatch')?.checked : $('#rotationOpenComposer')?.checked;
-  let eligible=allowOpen?candidates:candidates.filter(candidate=>{
-    const forecast=collectiveForecast(candidate.A,candidate.B);
-    return Math.abs(forecast.A-forecast.B)<=0.20;
-  });
-  if(!eligible.length) eligible=candidates.filter(candidate=>candidate.score<=minimum+1);
+  let eligible=candidates;
   const pairs=[];
   names.forEach((first,index)=>names.slice(index+1).forEach(second=>{
     pairs.push({first,second,date:history.get(JSON.stringify([first,second].sort()))?.date||null});
@@ -231,14 +225,12 @@ const resetMatchBeforeCollective=resetMatch;
 resetMatch=function(){
   resetMatchBeforeCollective();
   $('#matchStatsComplete').value='';$('#matchDurationMinutes').value='';
-  $('#rotationOpenMatch').checked=false;
 };
 const editMatchBeforeCollective=editMatch;
 editMatch=function(match){
   editMatchBeforeCollective(match);
   $('#matchStatsComplete').value=match.statsComplete===null||match.statsComplete===undefined?'':String(match.statsComplete);
   $('#matchDurationMinutes').value=match.durationMinutes??'';
-  $('#rotationOpenMatch').checked=false;
 };
 const renderBestFiveBeforeCollective=renderBestFive;
 renderBestFive=function(st){
