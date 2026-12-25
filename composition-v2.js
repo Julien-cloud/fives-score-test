@@ -161,7 +161,7 @@ showTeams = function(teams) {
   });
   root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic dépend des équipes complètes et de l’incertitude.</p>');
   const uncertain=[...teams.A,...teams.B].filter(name=>collectiveSnapshot().model.player(name).sigma>8);
-  if(uncertain.length) root.insertAdjacentHTML('beforeend','<p class="muted">'+uncertain.length+' joueur'+(uncertain.length>1?'s':'')+' au niveau encore incertain dans cette composition.</p>');
+  if(uncertain.length) root.insertAdjacentHTML('beforeend','<p class="muted">Les niveaux estimés s’affineront avec les prochains matchs</p>');
 };
 const drawMatchBeforeCollective = drawMatch;
 drawMatch = function() {
