@@ -12,3 +12,6 @@
 #collectiveModelReport table{width:100%;font-size:12px}
 #collectiveModelReport th,#collectiveModelReport td{padding:10px;text-align:left}
 @media(max-width:600px){.match-quality-fields{grid-template-columns:1fr}.collective-forecast-labels{font-size:11px}}
+
+.model-source-notice{padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--green2);border-radius:8px;font-size:12px;line-height:1.6;background:var(--white);color:var(--ink)}
+.expert-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.expert-card{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.expert-card dl{font-size:12px}.expert-card dl>div{display:flex;justify-content:space-between;gap:12px}.expert-card dd{margin:0}.expert-card p{font-size:12px!important} @media(max-width:620px){.expert-grid{grid-template-columns:1fr}}

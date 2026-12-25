@@ -5,14 +5,14 @@ async function app(){
  const root=path.join(__dirname,'..');const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://test.invalid/',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;const observers=[];const Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(cb){super(cb);observers.push(this)}};w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addEventListener(){}});w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
  const context=dom.getInternalVMContext();const run=code=>vm.runInContext(code,context);
- for(const name of ['admin-emails.js','league-rating.js','app.js','composition-v2.js'])run(fs.readFileSync(path.join(root,name),'utf8'));
+ for(const name of ['admin-emails.js','league-rating.js','stats-predictor.js','production-reference.js','app.js','composition-v2.js'])run(fs.readFileSync(path.join(root,name),'utf8'));
  run(`admin=()=>true; data.players=Array.from({length:10},(_,i)=>({id:'id'+i,name:'p'+i,active:true,position:i<2?'gardien':i<5?'defense':i<7?'milieu':'attaque'}));data.matches=Array.from({length:6},(_,i)=>({id:'m'+i,date:'2026-01-0'+(i+1),result:i%2?'A':'B',a:['p0','p2','p4','p6','p8'],b:['p1','p3','p5','p7','p9'],scoreA:i%2?2:1,scoreB:i%2?1:2,goals:{},assists:{},motm:'p2'}));render();`);
  await new Promise(resolve=>setImmediate(resolve));
  return {w,run,close:async()=>{await new Promise(resolve=>setImmediate(resolve));observers.forEach(observer=>observer.disconnect());w.close();}};
 }
 test('Tous les modes ont une carte par joueur, gardiens séparés et niveau indépendant du compte',async()=>{
  const a=await app();try{
-  const result=a.run(`(()=>{const names=data.players.map(p=>p.name),before=compositionRatings(names);privatePlayerIndices=new Map(data.players.map(p=>[p.id,5]));const after=compositionRatings(names);return {before,after,teams:[fair(names),human(names),random(names),rotationTeams(names)]}})()`);
+  const result=a.run(`(()=>{const names=data.players.map(p=>p.name),before=compositionRatings(names);user={email:'visitor@example.invalid'};const after=compositionRatings(names);return {before,after,teams:[fair(names),human(names),random(names),rotationTeams(names)]}})()`);
   assert.equal(JSON.stringify(result.before),JSON.stringify(result.after));
   for(const t of result.teams){assert.equal(t.A.length,5);assert.equal(t.B.length,5);assert.equal(new Set([...t.A,...t.B]).size,10);assert.notEqual(t.A.includes('p0'),t.A.includes('p1'));}
   a.run('showTeams(fair(data.players.map(p=>p.name)))');assert.equal(a.w.document.querySelectorAll('#builderResult .collective-forecast-bar i').length,3);
@@ -50,5 +50,19 @@ test('Choisir un mode ne déplace pas la feuille ; proposer applique le mode cho
  // La structure réelle de la feuille est manipulée par les boutons de l'interface.
  const result=a.run(`(()=>{const names=data.players.map(p=>p.name);matchDraft.sheet=[...names];const before=JSON.stringify(matchDraft.sheet);const button=document.querySelector('[data-match-mode="rotation"]');button.click();const pending=matchDraft.A.length+matchDraft.B.length;$('#suggestMatchTeams').click();return {before,after:JSON.stringify(matchDraft.sheet),pending,mode:$('#matchCompositionMode').value,assigned:matchDraft.A.length+matchDraft.B.length}})()`);
  assert.equal(result.before,result.after);assert.equal(result.pending,0);assert.equal(result.mode,'rotation');assert.equal(result.assigned,10);
+ }finally{await a.close();}
+});
+
+test('Création et modification de joueur sans ancienne évaluation manuelle',async()=>{
+ const a=await app();try{
+ a.run(`$('#addPlayerBtn').click();$('#playerName').value='nouveau';`);await a.run(`$('#savePlayerBtn').onclick()`);assert.equal(a.run(`data.players.some(p=>p.name==='nouveau')`),true);
+ await a.run(`openProfile('p0')`);assert.equal(a.w.document.querySelectorAll('#playerIndice,#detailPlayerIndice').length,0);
+ a.run(`$('#detailPosition').value='defense';`);await a.run(`$('#saveProfileBtn').onclick()`);assert.equal(a.run(`player('p0').position`),'defense');
+ }finally{await a.close();}
+});
+test('La référence PROD est isolée du stockage et désactivée sur PROD et les autres ligues',async()=>{
+ const a=await app();try{
+ const r=a.run(`(()=>{window.FIVES_SUPABASE_CONFIG={url:'https://lnesnmpqdaxhmawuqzfk.supabase.co'};activeLeagueId=window.FIVES_STATS_REFERENCE.testLeague;const count=data.matches.length,snapshot=collectiveSnapshot();renderModelSource();activeLeagueId='autre';const other=productionReference();activeLeagueId=window.FIVES_STATS_REFERENCE.testLeague;window.FIVES_SUPABASE_CONFIG.url='https://oponcbkvqwnfpryoxapt.supabase.co';return {learned:snapshot.report.matches,local:data.matches.length,original:count,other,prod:productionReference()};})()`);
+ assert.equal(r.learned,17);assert.equal(r.local,r.original);assert.equal(r.other,null);assert.equal(r.prod,null);
  }finally{await a.close();}
 });

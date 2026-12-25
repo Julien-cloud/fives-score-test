@@ -5,22 +5,40 @@ const legacyCompositionReliability = compositionReliability;
 let collectiveCache = null;
 let collectiveFingerprint = '';
 let collectiveBatch = null;
+function productionReference() {
+  const reference=window.FIVES_STATS_REFERENCE;
+  return reference && cfg()?.url?.includes(reference.testProject) && activeLeagueId===reference.testLeague ? reference : null;
+}
+function compositionMatches() {
+  const reference=productionReference();
+  if(!reference)return data.matches;
+  const current=new Map(data.players.map(p=>[p.id,p.name]));
+  const names=new Map(reference.players.map(p=>[p.name,current.get(p.id)||p.name]));
+  const rename=name=>names.get(name)||name;
+  return reference.matches.map(m=>({...m,a:m.a.map(rename),b:m.b.map(rename),motm:rename(m.motm),goals:Object.fromEntries(Object.entries(m.goals).map(([n,v])=>[rename(n),v])),assists:Object.fromEntries(Object.entries(m.assists).map(([n,v])=>[rename(n),v]))}));
+}
+function withCompositionHistory(fn){
+  const saved=data.matches;
+  try{data.matches=compositionMatches();return fn();}finally{data.matches=saved;}
+}
 function collectiveSnapshot() {
   if(collectiveBatch) return collectiveBatch;
-  const fingerprint = today() + JSON.stringify(data.matches.map(match => [match.id,match.date,match.result,match.a,match.b,match.goals,match.assists,match.motm,match.scoreA,match.scoreB]));
-  if(fingerprint !== collectiveFingerprint) {
-    collectiveCache = LeagueRating.fit(data.matches,today());
-    collectiveCache.report.legacyBrier = legacyChronologicalBrier(collectiveCache.observations);
-    collectiveFingerprint = fingerprint;
+  const matches=compositionMatches();
+  const fingerprint=today()+JSON.stringify(matches)+JSON.stringify(data.players.map(p=>[p.id,p.name]));
+  if(fingerprint!==collectiveFingerprint){
+    collectiveCache=LeagueStats.fit(matches,today());
+    collectiveCache.report.legacyBrier=productionReference()?.audit.legacyBrier??legacyChronologicalBrier(collectiveCache.observations);
+    collectiveCache.report.previousBrier=LeagueRating.fit(matches,today()).report.brier;
+    collectiveCache.source=productionReference();
+    collectiveFingerprint=fingerprint;
   }
   return collectiveCache;
 }
 function legacyChronologicalBrier(observations) {
   if(!observations.length) return null;
-  const savedMatches=data.matches,savedIndices=privatePlayerIndices,savedReliability=compositionReliability;
+  const savedMatches=data.matches,savedReliability=compositionReliability;
   let total=0;
   try {
-    privatePlayerIndices=new Map();
     compositionReliability=legacyCompositionReliability;
     for(const row of observations) {
       const match=savedMatches.find(item=>item.id===row.id);
@@ -33,7 +51,7 @@ function legacyChronologicalBrier(observations) {
       total+=LeagueRating.properScore({A:a*(1-n),N:n,B:(1-a)*(1-n)},row.result);
     }
   } finally {
-    data.matches=savedMatches;privatePlayerIndices=savedIndices;compositionReliability=savedReliability;
+    data.matches=savedMatches;compositionReliability=savedReliability;
   }
   return total/observations.length;
 }
@@ -46,11 +64,11 @@ function recordedForecast(match) {
 }
 function forecastBeforeMatch(A,B,date) {
   if(!A.length || !B.length) return null;
-  const previous=data.matches.filter(match=>match.date<date);
-  const model=LeagueRating.fit(previous,date).model;
+  const previous=compositionMatches().filter(match=>match.date<date);
+  const model=LeagueStats.fit(previous,date).model;
   const forecast=model.predict(A,B);
   if(!forecast) return null;
-  return {version:LeagueRating.VERSION,A:forecast.A,N:forecast.N,B:forecast.B,
+  return {version:LeagueStats.VERSION,A:forecast.A,N:forecast.N,B:forecast.B,
     generatedAt:new Date().toISOString(),retrospective:date<today(),trainingMatches:model.matches};
 }
 function threeWayMarkup(forecast,shirts={},title='PRONOSTIC') {
@@ -75,11 +93,10 @@ probability = function(A,B) {
 };
 compositionReliability = playerStats => {
   if(!playerStats?.name) return 0;
-  return clamp(1-collectiveSnapshot().model.player(playerStats.name).sigma/LeagueRating.DEFAULTS.sigma,0,1);
+  return collectiveSnapshot().model.player(playerStats.name).reliability;
 };
 function teamUncertainty(names) {
-  const model=collectiveSnapshot().model,indices=names.map(name=>model.ensure(name));
-  return Math.sqrt(Math.max(0,indices.reduce((total,i)=>total+indices.reduce((sum,j)=>sum+model.covariance[i][j],0),0)));
+  return names.reduce((s,n)=>s+1-collectiveSnapshot().model.player(n).reliability,0)/Math.max(1,names.length);
 }
 function allowedComposition(candidate) {
   if(candidate.A.length!==candidate.B.length) return false;
@@ -91,11 +108,10 @@ const originalCandidateTeams = candidateTeams;
 candidateTeams = function(names,limit=120000) {
   return originalCandidateTeams(names,limit).filter(allowedComposition);
 };
-balance = function(A,B,ratings=compositionRatings([...A,...B])) {
-  const mean=team=>team.reduce((sum,name)=>sum+ratings[name],0)/Math.max(team.length,1);
-  return Math.abs(mean(A)-mean(B)) + profilePenalty(A,B)/10
-    + Math.abs(teamUncertainty(A)-teamUncertainty(B))/Math.max(A.length,1)/4
-    + Math.abs(A.length-B.length)*100;
+balance = function(A,B) {
+  const forecast=collectiveForecast(A,B);
+  return forecast ? 100*Math.abs(forecast.A-forecast.B) + profilePenalty(A,B)/10
+    + Math.abs(teamUncertainty(A)-teamUncertainty(B)) : Infinity;
 };
 compositionLabel = function(teams) {
   const forecast=collectiveForecast(teams.A,teams.B);
@@ -126,7 +142,7 @@ random = function(names) {
   return candidates[Math.floor(Math.random()*candidates.length)]||randomBeforeCollective(names);
 };
 rotationTeams = function(names) {
-  const ratings=compositionRatings(names),history=teammateHistory(data.matches);
+  const ratings=compositionRatings(names),history=teammateHistory(compositionMatches());
   const candidates=candidateTeams(names).map(candidate=>({...candidate,score:balance(candidate.A,candidate.B,ratings)}));
   if(!candidates.length) return random(names);
   let eligible=candidates;
@@ -154,18 +170,17 @@ showTeams = function(teams) {
   root.querySelectorAll('.generated-player').forEach((row,index)=>{
     const name=[...teams.A,...teams.B][index],estimate=collectiveSnapshot().model.player(name);
     const score=row.querySelector('small');
-    const low=Math.round(LeagueRating.displayScore(estimate.mean-2*estimate.sigma));
-    const high=Math.round(LeagueRating.displayScore(estimate.mean+2*estimate.sigma));
     score.textContent=shown(Math.round(LeagueRating.displayScore(estimate.mean)),'/100');
-    score.title=mystery()?'Note masquée':'Note indicative sur 100 · intervalle approximatif '+low+'–'+high+'/100 · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers';
+    score.title=mystery()?'Note masquée':'Note statistique sur 100 · '+estimate.games+' matchs · '+estimate.individualGames+' feuilles de buts exploitables · '+estimate.partners+' coéquipiers';
   });
-  root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic dépend des équipes complètes et de l’incertitude.</p>');
-  const uncertain=[...teams.A,...teams.B].filter(name=>collectiveSnapshot().model.player(name).sigma>8);
+  root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic combine statistiques individuelles et résultats collectifs.</p>');
+  const uncertain=[...teams.A,...teams.B].filter(name=>collectiveSnapshot().model.player(name).games<10);
   if(uncertain.length) root.insertAdjacentHTML('beforeend','<p class="muted">Les niveaux estimés s’affineront avec les prochains matchs</p>');
 };
 const drawMatchBeforeCollective = drawMatch;
 drawMatch = function() {
   drawMatchBeforeCollective();
+  renderModelSource();
   const panel=$('#matchCompositionPrediction');
   if(matchDraft.A.length&&matchDraft.B.length) panel.innerHTML=threeWayMarkup(collectiveForecast(matchDraft.A,matchDraft.B),{shirtA:$('#shirtA').value,shirtB:$('#shirtB').value});
 };
@@ -199,30 +214,43 @@ renderMatchCard = function(match) {
 // Sélection sur le niveau collectif, sans cumul de buts, victoires et assiduité.
 bestFiveScore = player => collectiveSnapshot().model.player(player.name).mean/100;
 
+
+function modelSourceText(){const r=productionReference();return r?'Calculs sur l’historique de production : '+r.matches.length+' matchs, jusqu’au '+new Date(r.lastMatch+'T12:00').toLocaleDateString('fr-FR')+'. Les matchs de test restent séparés.':'Calculs sur les statistiques de la ligue active.';}
+function renderModelSource(){
+  const intro=$('.home-best-five .best-five-intro');
+  if(intro)intro.textContent='Une sélection parmi les joueurs ayant disputé au moins 5 matchs.'+(productionReference()?' Historique de production utilisé pour ce test.':'');
+  for(const [id,target] of [['composerModelSource','#composer'],['matchModelSource','#matchAutoComposition']]){
+    const parent=$(target);if(!parent)continue;
+    let notice=$('#'+id);if(!notice){notice=document.createElement('p');notice.id=id;notice.className='model-source-notice';parent.prepend(notice);}
+    notice.textContent=modelSourceText();
+  }
+}
 function renderCollectiveModelReport() {
-  const root=$('#collectiveModelReport');
-  if(!root) return;
+  const root=$('#collectiveModelReport');if(!root)return;
   if(mystery()){root.textContent='Bilan chiffré masqué en mode mystère.';return;}
-  const report=collectiveSnapshot().report;
-  const format=value=>value===null?'—':value.toFixed(3);
-  const unknown=data.matches.filter(match=>match.result!=='P'&&match.statsComplete!==true).length;
+  const report=collectiveSnapshot().report,quality=report.quality;
+  const format=value=>value===null||value===undefined?'—':value.toFixed(3);
   const calibration=report.calibration.filter(bin=>bin.count).map(bin=>'<tr><td>'+Math.round(bin.from*100)+'–'+Math.round(bin.to*100)+' %</td><td>'+bin.count+'</td><td>'+Math.round(bin.expected*100)+' %</td><td>'+Math.round(bin.observed*100)+' %</td></tr>').join('');
-  root.innerHTML='<p><b>'+report.matches+' matchs évalués chronologiquement.</b> Chaque pronostic utilise uniquement les journées précédentes. Les rencontres sans deux effectifs égaux et identifiés sont exclues.</p>'+
-    '<div class="table-wrap"><table><thead><tr><th>Mesure</th><th>Nouveau modèle</th><th>Ancien modèle adapté</th><th>Fréquences historiques</th></tr></thead><tbody><tr><td>Erreur de Brier A/N/B · plus faible = meilleur</td><td>'+format(report.brier)+'</td><td>'+format(report.legacyBrier)+'</td><td>'+format(report.baselineBrier)+'</td></tr></tbody></table></div>'+
-    '<p>'+(report.matches<40?'Historique limité · paramètres prudents prédéfinis, pas de réglage automatique.':'La variante utilisée est choisie avec les erreurs des journées déjà observées.')+' '+unknown+' matchs ont des statistiques individuelles non validées.</p>'+
-    '<details><summary>Calibration de la victoire A</summary><div class="table-wrap"><table><thead><tr><th>Plage annoncée</th><th>Matchs</th><th>Moyenne annoncée</th><th>Victoires observées</th></tr></thead><tbody>'+ (calibration||'<tr><td colspan="4">Aucun match évaluable.</td></tr>')+'</tbody></table></div></details>';
+  const experts=report.candidates.map(c=>'<article class="expert-card"><b>'+esc(c.id)+' · poids '+Math.round(c.weight*100)+' %</b><p>Régularisation λ = '+c.lambda+' · Brier '+format(c.brier)+'</p><dl>'+LeagueStats.FEATURES.map((name,i)=>'<div><dt>'+esc(name)+'</dt><dd>'+c.coefficients[i].toFixed(3)+'</dd></div>').join('')+'</dl></article>').join('');
+  root.innerHTML='<p class="model-source-notice">'+esc(modelSourceText())+'</p><p><b>'+report.matches+' matchs évalués chronologiquement.</b> Chaque pronostic et chaque pondération utilisent seulement les journées précédentes.</p>'+
+    '<div class="table-wrap"><table><thead><tr><th>Modèle</th><th>Brier · plus faible = meilleur</th></tr></thead><tbody><tr><td>Statistiques individuelles + collectives</td><td>'+format(report.brier)+'</td></tr><tr><td>Ancien modèle statistique adapté</td><td>'+format(report.legacyBrier)+'</td></tr><tr><td>Précédent modèle collectif</td><td>'+format(report.previousBrier)+'</td></tr><tr><td>Fréquences historiques A / N / B</td><td>'+format(report.baselineBrier)+'</td></tr><tr><td>Référence symétrique A / B</td><td>'+format(report.symmetricBrier)+'</td></tr></tbody></table></div>'+
+    '<p>'+quality.goalTeams+' / '+quality.teams+' feuilles d’équipe exploitables pour les buts ; '+quality.assistTeams+' / '+quality.teams+' pour les passes. Les feuilles écartées ne valent pas zéro dans les moyennes individuelles.</p>'+
+    '<p>Historique court : ce bilan rétrospectif utilise les données telles qu’elles sont enregistrées aujourd’hui. Il ne constitue pas un test indépendant sur des matchs futurs. Le gain et la calibration devront être confirmés.</p>'+
+    '<details><summary>Poids réellement appris et variantes</summary><div class="expert-grid">'+experts+'</div></details>'+
+    '<details><summary>Calibration de la victoire A</summary><div class="table-wrap"><table><thead><tr><th>Plage</th><th>Matchs</th><th>Annoncé</th><th>Observé</th></tr></thead><tbody>'+(calibration||'<tr><td colspan="4">Aucun match évaluable.</td></tr>')+'</tbody></table></div></details>';
 }
 const renderBeforeCollective = render;
 render = function() {
   renderBeforeCollective();
   renderCollectiveModelReport();
+  renderModelSource();
 };
 const openProfileBeforeCollective = openProfile;
 openProfile = async function(name) {
   await openProfileBeforeCollective(name);
   const estimate=collectiveSnapshot().model.player(name);
   $('#playerDetailBody .profile-head')?.insertAdjacentHTML('afterend',
-    '<p class="collective-player-estimate"><b>Note indicative '+Math.round(LeagueRating.displayScore(estimate.mean))+'/100</b> · intervalle approximatif '+Math.round(LeagueRating.displayScore(estimate.mean-2*estimate.sigma))+'–'+Math.round(LeagueRating.displayScore(estimate.mean+2*estimate.sigma))+'/100 · '+estimate.games+' matchs · '+estimate.partners+' coéquipiers et '+estimate.opponents+' adversaires différents</p>');
+    '<p class="collective-player-estimate"><b>Note statistique '+Math.round(LeagueRating.displayScore(estimate.mean))+'/100</b> · '+estimate.games+' matchs · '+estimate.individualGames+' feuilles de buts exploitables · '+estimate.partners+' coéquipiers et '+estimate.opponents+' adversaires différents'+(productionReference()?' · historique de production':'')+'</p>');
 };
 
 // Conserver les métadonnées pendant les changements de mode et de joueurs.
@@ -239,6 +267,7 @@ editMatch=function(match){
 };
 const renderBestFiveBeforeCollective=renderBestFive;
 renderBestFive=function(st){
+  if(productionReference())st=withCompositionHistory(()=>stats());
   renderBestFiveBeforeCollective(st);
   const reference=st.filter(p=>p.m>0).map(p=>p.name);
   const namesFrom=markup=>{const el=document.createElement('template');el.innerHTML=markup;return [...el.content.querySelectorAll('[data-player]')].map(el=>el.dataset.player);};
@@ -249,6 +278,7 @@ renderBestFive=function(st){
   };
   homeBestFiveChance=label(namesFrom(homeBestFiveMarkup));
   $('#bestFiveWinChance').textContent=label(namesFrom($('#bestFivePitch').innerHTML));
+  $('#bestFiveTeamNote').textContent+=' '+modelSourceText();
 };
 const collectiveProfileBase=openProfile;
 openProfile=async function(name){
@@ -256,7 +286,7 @@ openProfile=async function(name){
   // Retirer la probabilité individuelle heuristique, qui ne tient pas compte des équipes.
   $('#playerDetailBody [data-info-key="chance"]')?.closest('.metric')?.remove();
   const note=$('#playerDetailBody .model-note');
-  if(note)note.textContent='La note sur 100 est une conversion fixe du niveau interne, pas une probabilité de victoire. L’intervalle affiché transforme les bornes du niveau interne ±2 écarts-types ; il exprime une incertitude approximative du modèle.';
+  if(note)note.textContent='La note sur 100 synthétise des statistiques lissées et pondérées par le modèle, pas une probabilité de victoire. Les feuilles individuelles incomplètes ne sont pas assimilées à des performances nulles.';
   if(mystery()){
     const estimate=$('#playerDetailBody .collective-player-estimate');
     if(estimate)estimate.textContent='Note indicative masquée en mode mystère.';
@@ -275,3 +305,15 @@ human=(...args)=>collectiveBatchCall(collectiveHuman,args);
 random=(...args)=>collectiveBatchCall(collectiveRandom,args);
 rotationTeams=(...args)=>collectiveBatchCall(collectiveRotation,args);
 renderBestFive=(...args)=>collectiveBatchCall(collectiveBestFive,args);
+
+const renderTeammateHistoryBeforeStatistics=renderTeammateHistory;
+renderTeammateHistory=function(){return withCompositionHistory(()=>renderTeammateHistoryBeforeStatistics());};
+$('.teammate-history-filters').onchange=renderTeammateHistory;
+
+comparisonScore=playerStats=>Math.round(LeagueRating.displayScore(collectiveSnapshot().model.player(playerStats.name).mean)*10)/10;
+const renderPlayerComparisonBeforeStatistics=renderPlayerComparison;
+renderPlayerComparison=function(){
+  withCompositionHistory(()=>renderPlayerComparisonBeforeStatistics());
+  const method=$('#playerComparison .compare-method');
+  if(method)method.textContent='Le score statistique sur 100 utilise le même modèle que les compositions : résultats, écart de score relatif, parts de buts et de passes, forme récente. Les observations sont lissées et les variantes pondérées selon leurs erreurs passées. '+modelSourceText();
+};
