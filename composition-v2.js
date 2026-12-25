@@ -182,7 +182,6 @@ const drawMatchBeforeCollective = drawMatch;
 drawMatch = function() {
   drawMatchBeforeCollective();
   renderModelSource();
-  drawGoalAccounting();
   const panel=$('#matchCompositionPrediction');
   if(matchDraft.A.length&&matchDraft.B.length) panel.innerHTML=threeWayMarkup(collectiveForecast(matchDraft.A,matchDraft.B),{shirtA:$('#shirtA').value,shirtB:$('#shirtB').value});
 };
@@ -262,14 +261,12 @@ const resetMatchBeforeCollective=resetMatch;
 resetMatch=function(){
   resetMatchBeforeCollective();
   $('#matchStatsComplete').value='';$('#matchDurationMinutes').value='';
-  $('#matchOwnGoalsA').value=$('#matchOwnGoalsB').value=0;drawGoalAccounting();
 };
 const editMatchBeforeCollective=editMatch;
 editMatch=function(match){
   editMatchBeforeCollective(match);
   $('#matchStatsComplete').value=match.statsComplete===null||match.statsComplete===undefined?'':String(match.statsComplete);
   $('#matchDurationMinutes').value=match.durationMinutes??'';
-  $('#matchOwnGoalsA').value=match.ownGoalsA??0;$('#matchOwnGoalsB').value=match.ownGoalsB??0;drawGoalAccounting();
 };
 const renderBestFiveBeforeCollective=renderBestFive;
 renderBestFive=function(st){
@@ -323,14 +320,3 @@ renderPlayerComparison=function(){
   const method=$('#playerComparison .compare-method');
   if(method)method.textContent='Le score statistique sur 100 utilise le même modèle que les compositions : résultats, écart de score relatif, parts de buts et de passes, forme récente et impact ajusté aux partenaires et adversaires. Les observations sont lissées et les variantes pondérées selon leurs erreurs passées. '+modelSourceText();
 };
-
-function drawGoalAccounting(){
-  const root=$('#matchGoalAccounting');if(!root)return;
-  const goals=Object.fromEntries([...matchDraft.A,...matchDraft.B].map(name=>{const raw=matchDraft.goals?.[name]??0;return [name,raw===''?null:Number(raw)];}));
-  const match={a:matchDraft.A,b:matchDraft.B,goals,scoreA:Number($('#scoreA').value),scoreB:Number($('#scoreB').value),ownGoalsA:Number($('#matchOwnGoalsA').value),ownGoalsB:Number($('#matchOwnGoalsB').value)};
-  root.innerHTML=['A','B'].map(side=>{
-    const a=LeagueStats.goalAccounting(match,side),invalid=!a.validOwnGoals||!a.validValues||a.unassigned<0;
-    return '<p class="goal-accounting-status '+(invalid||a.unassigned>0?'needs-review':'')+'"><b>Team '+side+'</b><span>'+a.assigned+' '+goalWord(a.assigned)+' attribué'+(a.assigned>1?'s':'')+' · '+(a.validOwnGoals?a.ownGoals:'?')+' CSC adverse'+(a.ownGoals>1?'s':'')+'</span><strong>'+(invalid?'Attribution à vérifier':a.unassigned>0?a.unassigned+' '+goalWord(a.unassigned)+' restant'+(a.unassigned>1?'s':'')+' à attribuer':'Tous les buts du score sont expliqués')+'</strong></p>';
-  }).join('');
-}
-for(const selector of ['#matchOwnGoalsA','#matchOwnGoalsB','#scoreA','#scoreB','#matchContributions'])$(selector).addEventListener('input',drawGoalAccounting);

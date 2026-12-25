@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
-  const VERSION='statistics-context-2';
+  const VERSION='statistics-context-3';
   const FEATURES=['résultats','écart au score','buts relatifs','passes relatives','forme récente','impact collectif ajusté'];
   const CONFIGS=[
     {id:'collectif-2',prior:[1,.5,0,0,.2,0],lambda:2},
@@ -49,18 +49,16 @@
   }
   function goalAccounting(m,side){
     const names=side==='A'?m.a:m.b,score=side==='A'?m.scoreA:m.scoreB;
-    const raw=side==='A'?m.ownGoalsA:m.ownGoalsB,ownGoals=raw??0;
     const values=names.map(n=>m.goals?.[n]);
     const assigned=values.reduce((sum,v)=>sum+(Number.isInteger(v)&&v>=0?v:0),0);
     const validValues=values.every(v=>Number.isInteger(v)&&v>=0);
-    const validOwnGoals=Number.isInteger(ownGoals)&&ownGoals>=0&&ownGoals<=score;
-    return {assigned,ownGoals,scoringGoals:score-ownGoals,unassigned:score-assigned-ownGoals,validValues,validOwnGoals};
+    return {assigned,scoringGoals:score,unassigned:score-assigned,validValues};
   }
   function teamQuality(m,side){
     const names=side==='A'?m.a:m.b,account=goalAccounting(m,side);
     const valid=field=>names.every(n=>Object.hasOwn(m[field]||{},n)&&Number.isInteger(m[field][n])&&m[field][n]>=0);
     const totalAssists=names.reduce((sum,n)=>sum+(m.assists?.[n]||0),0);
-    const goals=m.statsComplete!==false&&validScores(m)&&account.validValues&&account.validOwnGoals&&account.unassigned===0;
+    const goals=m.statsComplete!==false&&validScores(m)&&account.validValues&&account.unassigned===0;
     const assists=goals&&valid('assists')&&totalAssists<=account.scoringGoals&&(totalAssists>0||m.statsComplete===true);
     return {goals,assists,score:account.scoringGoals,totalAssists,...account};
   }

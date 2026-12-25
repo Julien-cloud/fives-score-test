@@ -1,10 +1,10 @@
 {
   "snapshotAt": "2026-12-25T17:09:08.020Z",
   "lastMatch": "2026-12-18",
-  "version": "statistics-context-2",
+  "version": "statistics-context-3",
   "method": "Rétrospectif chronologique par journée ; données corrigées actuelles ; pas de test indépendant du développement.",
   "report": {
-    "version": "statistics-context-2",
+    "version": "statistics-context-3",
     "matches": 17,
     "brier": 0.551942301170881,
     "baselineBrier": 0.5708448532395359,
@@ -13,9 +13,7 @@
       "teams": 34,
       "goalTeams": 28,
       "assistTeams": 28,
-      "scoreMatches": 17,
-      "ownGoals": 0,
-      "unassignedGoals": 12
+      "scoreMatches": 17
     },
     "candidates": [
       {

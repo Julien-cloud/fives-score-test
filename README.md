@@ -81,4 +81,4 @@ Vérifications : Node 24.15+ (ou 22.22.2+), `npm ci`, puis `npm test`. Les tests
 
 L’impact ajusté est une régression ridge de la marge relative sur les effectifs (+1/k en A, −1/k en B), régularisée à 1. Les joueurs toujours alignés ensemble restent partiellement indissociables. L’équilibrage ajoute à l’écart moyen de probabilités la dispersion pondérée des huit variantes ; Rotation conserve ses priorités avant ce départage.
 
-Les champs `own_goals_a/b` représentent les CSC adverses crédités au score de chaque équipe. Les buts non attribués sont calculés par différence, jamais inventés. Les contributions relatives utilisent les buts hors CSC. Les feuilles incomplètes restent utiles aux résultats collectifs.
+La saisie et les statistiques individuelles utilisent uniquement les buts et passes des joueurs. Une feuille complète exige que le total des buts des joueurs corresponde au score ; les feuilles incomplètes restent utiles aux résultats collectifs. Les anciennes colonnes `own_goals_a/b` sont conservées en base pour préserver les données, mais ne sont plus lues, modifiées ni utilisées par le modèle.

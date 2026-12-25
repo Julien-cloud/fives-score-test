@@ -33,13 +33,13 @@ test('Un nouvel invité est neutre et ne reprend pas les performances d’un aut
  const r=R.fit([m],'2026-02-01');assert.equal(r.model.player('external:2').mean,50);assert.equal(r.model.player('external:2').games,0);assert.ok(r.model.player('external:1').games>0);
 });
 
-test('Les CSC expliquent le score sans créditer les buteurs et sans inventer les buts manquants',()=>{
+test('Seuls les buts des joueurs valident la feuille, sans utiliser les anciennes métadonnées',()=>{
  const m={...match(),ownGoalsA:1,goals:{a:2,b:1,c:1,d:1}};
- const q=R.teamQuality(m,'A');assert.equal(q.goals,true);assert.equal(q.score,3);assert.equal(q.unassigned,0);
- const unknown={...m,ownGoalsA:0};assert.equal(R.teamQuality(unknown,'A').goals,false);assert.equal(R.goalAccounting(unknown,'A').unassigned,1);
- assert.equal(R.teamQuality({...m,ownGoalsA:8},'A').goals,false);
- assert.equal(R.teamQuality({...m,assists:{a:3,b:1,c:0,d:0}},'A').assists,false);
+ assert.equal(R.teamQuality(m,'A').goals,false);
+ assert.deepEqual(R.teamQuality(m,'A'),R.teamQuality({...m,ownGoalsA:0},'A'));
+ assert.equal(R.teamQuality({...m,goals:{...m.goals,a:3}},'A').goals,true);
 });
+
 test('Le contexte régularisé conserve l’ambiguïté des joueurs toujours alignés ensemble',()=>{
  const h=new R.History();for(let i=0;i<20;i++)h.update(match());
  const c=h.context();assert.ok(c.get('a').effect>0);assert.ok(Math.abs(c.get('a').effect-c.get('b').effect)<1e-10);
