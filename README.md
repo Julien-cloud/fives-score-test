@@ -68,3 +68,11 @@ Les fichiers chargés par le navigateur restent volontairement à la racine. Les
 2. Vérifiez les parcours publics, admin et Mode Match sur https://fives-score-test.vercel.app.
 3. Contrôlez la configuration Supabase de test avant toute migration.
 4. Reportez uniquement les changements validés dans le dépôt de production, sur `main`.
+
+## Modèle collectif (test)
+
+Le module `league-rating.js` apprend un niveau gaussien avec covariance à partir des résultats A/N/B. `composition-v2.js` intègre le modèle aux compositions, équipes types et pronostics. Les coefficients initiaux restent provisoires ; le bilan chronologique figure dans La Ligue → Algorithmes et compare le nouveau modèle, l’ancien adapté à trois issues et les fréquences historiques. Aucun gain prédictif n’est présumé.
+
+Les statistiques anciennes gardent un statut non vérifié. Un match déclaré complet doit avoir tous ses buts attribués. La durée reste facultative et ne représente pas un temps de jeu individuel. Les indices privés ne sont pas utilisés par le modèle public. Les pronostics anciens ne sont pas recalculés après un résultat.
+
+Vérifications : Node 24.15+ (ou 22.22.2+), `npm ci`, puis `npm test`. Les tests DOM utilisent une base en mémoire et ne modifient jamais Supabase. Migration de test : `20261225155723_match_statistics_quality_and_forecasts.sql`.

@@ -1,0 +1,53 @@
+
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {JSDOM}=require('jsdom');
+async function app(){
+ const root=path.join(__dirname,'..');const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://test.invalid/',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window;const observers=[];const Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(cb){super(cb);observers.push(this)}};w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addEventListener(){}});w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
+ const context=dom.getInternalVMContext();const run=code=>vm.runInContext(code,context);
+ for(const name of ['admin-emails.js','league-rating.js','app.js','composition-v2.js'])run(fs.readFileSync(path.join(root,name),'utf8'));
+ run(`admin=()=>true; data.players=Array.from({length:10},(_,i)=>({id:'id'+i,name:'p'+i,active:true,position:i<2?'gardien':i<5?'defense':i<7?'milieu':'attaque'}));data.matches=Array.from({length:6},(_,i)=>({id:'m'+i,date:'2026-01-0'+(i+1),result:i%2?'A':'B',a:['p0','p2','p4','p6','p8'],b:['p1','p3','p5','p7','p9'],scoreA:i%2?2:1,scoreB:i%2?1:2,goals:{},assists:{},motm:'p2'}));render();`);
+ await new Promise(resolve=>setImmediate(resolve));
+ return {w,run,close:async()=>{await new Promise(resolve=>setImmediate(resolve));observers.forEach(observer=>observer.disconnect());w.close();}};
+}
+test('Tous les modes ont une carte par joueur, gardiens séparés et niveau indépendant du compte',async()=>{
+ const a=await app();try{
+  const result=a.run(`(()=>{const names=data.players.map(p=>p.name),before=compositionRatings(names);privatePlayerIndices=new Map(data.players.map(p=>[p.id,5]));const after=compositionRatings(names);return {before,after,teams:[fair(names),human(names),random(names),rotationTeams(names)]}})()`);
+  assert.equal(JSON.stringify(result.before),JSON.stringify(result.after));
+  for(const t of result.teams){assert.equal(t.A.length,5);assert.equal(t.B.length,5);assert.equal(new Set([...t.A,...t.B]).size,10);assert.notEqual(t.A.includes('p0'),t.A.includes('p1'));}
+  a.run('showTeams(fair(data.players.map(p=>p.name)))');assert.equal(a.w.document.querySelectorAll('#builderResult .collective-forecast-bar i').length,3);
+  assert.match(a.w.document.querySelector('#bestFiveWinChance').textContent,/Nul/);
+ }finally{await a.close();}
+});
+test('Édition conserve MVP et qualité ; validation des buts et sauvegarde sans équipes',async()=>{
+ const a=await app();try{
+  a.run(`data.matches[0].statsComplete=true;data.matches[0].durationMinutes=60;editMatch(data.matches[0]);drawMatch();`);
+  assert.equal(a.w.document.querySelector('#motm').value,'p2');assert.equal(a.w.document.querySelector('#matchStatsComplete').value,'true');assert.equal(a.w.document.querySelector('#matchDurationMinutes').value,'60');
+  const n=a.run('data.matches.length');await a.run('saveMatch(false)');assert.match(a.w.document.querySelector('#toast').textContent,/attribue tous les buts/);assert.equal(a.run('data.matches.length'),n);
+  a.run(`resetMatch();$('#matchDate').value=today();`);await a.run('saveMatch(true)');assert.equal(a.run('data.matches.length'),n+1);assert.equal(a.run('data.matches.at(-1).result'),'P');assert.equal(a.run('data.matches.at(-1).forecast'),null);
+ }finally{await a.close();}
+});
+test('Pronostic figé à la saisie et conservé après correction du résultat',async()=>{
+ const a=await app();try{
+  a.run(`resetMatch();matchDraft={A:['p0','p2','p4','p6','p8'],B:['p1','p3','p5','p7','p9'],externals:{}};$('#matchDate').value=today();drawMatch();`);
+  await a.run('saveMatch(true)');const forecast=a.run('JSON.stringify(data.matches.at(-1).forecast)');assert.notEqual(forecast,'null');
+  a.run(`editMatch(data.matches.at(-1));$('#scoreA').value=0;$('#scoreB').value=0;`);await a.run('saveMatch(false)');
+  assert.equal(a.run('JSON.stringify(data.matches.at(-1).forecast)'),forecast);
+  a.run(`editMatch(data.matches.at(-1));$('#scoreA').value=2;`);await a.run('saveMatch(false)');assert.equal(a.run('JSON.stringify(data.matches.at(-1).forecast)'),forecast);
+ }finally{await a.close();}
+});
+
+test('Rotation stricte maximise les associations inédites parmi les équipes admissibles',async()=>{
+ const a=await app();try{
+ const result=a.run(`(()=>{const names=data.players.map(p=>p.name);$('#rotationOpenComposer').checked=true;const team=rotationTeams(names),history=teammateHistory(data.matches),novelty=candidate=>[candidate.A,candidate.B].reduce((sum,side)=>sum+side.reduce((n,first,i)=>n+side.slice(i+1).filter(second=>!history.has(JSON.stringify([first,second].sort()))).length,0),0);return {actual:novelty(team),maximum:candidateTeams(names).reduce((n,c)=>Math.max(n,novelty(c)),0)}})()`);
+ assert.equal(result.actual,result.maximum);
+ }finally{await a.close();}
+});
+test('Choisir un mode ne déplace pas la feuille ; proposer applique le mode choisi',async()=>{
+ const a=await app();try{
+ a.run(`resetMatch();matchDraft.sheet=data.players.map(p=>p.name);drawMatch();`);
+ // La structure réelle de la feuille est manipulée par les boutons de l'interface.
+ const result=a.run(`(()=>{const names=data.players.map(p=>p.name);matchDraft.sheet=[...names];const before=JSON.stringify(matchDraft.sheet);const button=document.querySelector('[data-match-mode="rotation"]');button.click();const pending=matchDraft.A.length+matchDraft.B.length;$('#suggestMatchTeams').click();return {before,after:JSON.stringify(matchDraft.sheet),pending,mode:$('#matchCompositionMode').value,assigned:matchDraft.A.length+matchDraft.B.length}})()`);
+ assert.equal(result.before,result.after);assert.equal(result.pending,0);assert.equal(result.mode,'rotation');assert.equal(result.assigned,10);
+ }finally{await a.close();}
+});

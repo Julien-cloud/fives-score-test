@@ -29,6 +29,9 @@ create table public.matches (
   score_a int not null default 0 check (score_a >= 0),
   score_b int not null default 0 check (score_b >= 0),
   youtube_url text,
+  stats_complete boolean,
+  duration_minutes integer check (duration_minutes is null or duration_minutes between 1 and 300),
+  forecast jsonb,
   prediction_a smallint check (prediction_a is null or prediction_a between 0 and 100),
   composition_mode text check (composition_mode is null or composition_mode in ('fair','human','rotation','random','manual')),
   created_at timestamptz not null default now()
