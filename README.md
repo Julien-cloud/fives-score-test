@@ -71,10 +71,14 @@ Les fichiers chargés par le navigateur restent volontairement à la racine. Les
 
 ## Modèle statistique (test)
 
-Le module `stats-predictor.js` combine cinq variables lissées (résultats, marge relative, buts relatifs, passes relatives, forme) dans six variantes logistiques régularisées. Leurs poids évoluent avec les erreurs chronologiques antérieures. Les formules et paramètres sont détaillés dans La Ligue → Algorithmes. `league-rating.js` conserve le précédent modèle uniquement comme référence de comparaison et pour les fonctions de présentation.
+Le module `stats-predictor.js` combine six variables lissées (résultats, marge relative, buts relatifs, passes relatives, forme et impact collectif ajusté) dans huit variantes logistiques régularisées. Leurs poids évoluent avec les erreurs chronologiques antérieures. Les formules et paramètres sont détaillés dans La Ligue → Algorithmes. `league-rating.js` conserve le précédent modèle uniquement comme référence de comparaison et pour les fonctions de présentation.
 
 `production-reference.js` contient un instantané des matchs déjà publics de production. Il est utilisé uniquement sur le projet Supabase de TEST et la ligue explicitement identifiés dans ce fichier ; jamais sur PROD ou une autre ligue. Aucun appel réseau vers PROD n’est réalisé depuis TEST, aucun résultat de test n’est mélangé à cette référence. Actualiser l’instantané avec les nouveaux matchs validés avant un prochain bilan. Les résultats restent exploratoires sur ce petit historique.
 
 La référence repose sur les données corrigées disponibles aujourd’hui : le bilan chronologique évite les résultats futurs dans chaque étape mais ne constitue pas un jeu de test indépendant du développement. Ne pas annoncer une supériorité prédictive future comme démontrée. Les feuilles individuelles incohérentes ne sont pas interprétées comme des zéros ; les résultats collectifs cohérents restent utilisables.
 
 Vérifications : Node 24.15+ (ou 22.22.2+), `npm ci`, puis `npm test`. Les tests DOM utilisent une base en mémoire et ne modifient jamais Supabase. `node scripts/evaluate-statistics.cjs` reproduit le bilan de l’instantané public, sans accès réseau.
+
+L’impact ajusté est une régression ridge de la marge relative sur les effectifs (+1/k en A, −1/k en B), régularisée à 1. Les joueurs toujours alignés ensemble restent partiellement indissociables. L’équilibrage ajoute à l’écart moyen de probabilités la dispersion pondérée des huit variantes ; Rotation conserve ses priorités avant ce départage.
+
+Les champs `own_goals_a/b` représentent les CSC adverses crédités au score de chaque équipe. Les buts non attribués sont calculés par différence, jamais inventés. Les contributions relatives utilisent les buts hors CSC. Les feuilles incomplètes restent utiles aux résultats collectifs.

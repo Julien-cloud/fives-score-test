@@ -66,3 +66,15 @@ test('La référence PROD est isolée du stockage et désactivée sur PROD et le
  assert.equal(r.learned,17);assert.equal(r.local,r.original);assert.equal(r.other,null);assert.equal(r.prod,null);
  }finally{await a.close();}
 });
+
+test('Les CSC sont sauvegardés, conservés en édition et séparés des buts attribués',async()=>{
+ const a=await app();try{
+ a.run(`editMatch(data.matches[0]);$('#scoreA').value=2;$('#scoreB').value=1;$('#matchOwnGoalsA').value=1;$('#matchOwnGoalsB').value=0;$('#matchStatsComplete').value='true';matchDraft.goals=Object.fromEntries(data.players.map(p=>[p.name,['p0','p1'].includes(p.name)?1:0]));matchDraft.assists=Object.fromEntries(data.players.map(p=>[p.name,0]));drawMatch();`);
+ assert.match(a.w.document.querySelector('#matchGoalAccounting').textContent,/Tous les buts du score sont expliqués/);
+ await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].ownGoalsA'),1);assert.equal(a.run('data.matches[0].goals.p0'),1);
+ a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelector('#matchOwnGoalsA').value,'1');
+ a.run(`$('#scoreA').value=3;drawGoalAccounting();`);assert.match(a.w.document.querySelector('#matchGoalAccounting').textContent,/restant à attribuer/);
+ await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),2);
+ a.run(`$('#matchStatsComplete').value='false';`);await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),3);assert.equal(a.run(`LeagueStats.teamQuality(data.matches[0],'A').goals`),false);
+ }finally{await a.close();}
+});

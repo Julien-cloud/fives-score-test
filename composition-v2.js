@@ -29,6 +29,7 @@ function collectiveSnapshot() {
     collectiveCache=LeagueStats.fit(matches,today());
     collectiveCache.report.legacyBrier=productionReference()?.audit.legacyBrier??legacyChronologicalBrier(collectiveCache.observations);
     collectiveCache.report.previousBrier=LeagueRating.fit(matches,today()).report.brier;
+    collectiveCache.report.withoutContextBrier=LeagueStats.fit(matches,today(),{context:false}).report.brier;
     collectiveCache.source=productionReference();
     collectiveFingerprint=fingerprint;
   }
@@ -109,9 +110,9 @@ candidateTeams = function(names,limit=120000) {
   return originalCandidateTeams(names,limit).filter(allowedComposition);
 };
 balance = function(A,B) {
-  const forecast=collectiveForecast(A,B);
-  return forecast ? 100*Math.abs(forecast.A-forecast.B) + profilePenalty(A,B)/10
-    + Math.abs(teamUncertainty(A)-teamUncertainty(B)) : Infinity;
+  const assessment=collectiveSnapshot().model.assess(A,B);
+  return assessment ? 100*(Math.abs(assessment.prediction.A-assessment.prediction.B)+assessment.disagreement)
+    + profilePenalty(A,B)/10 + Math.abs(teamUncertainty(A)-teamUncertainty(B)) : Infinity;
 };
 compositionLabel = function(teams) {
   const forecast=collectiveForecast(teams.A,teams.B);
@@ -173,7 +174,7 @@ showTeams = function(teams) {
     score.textContent=shown(Math.round(LeagueRating.displayScore(estimate.mean)),'/100');
     score.title=mystery()?'Note masquée':'Note statistique sur 100 · '+estimate.games+' matchs · '+estimate.individualGames+' feuilles de buts exploitables · '+estimate.partners+' coéquipiers';
   });
-  root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic combine statistiques individuelles et résultats collectifs.</p>');
+  root.insertAdjacentHTML('beforeend','<p class="muted collective-score-caption">Les nombres à côté des joueurs sont des notes indicatives sur 100. Le pronostic combine les statistiques individuelles et l’impact collectif ajusté aux coéquipiers et adversaires. L’équilibrage tient aussi compte du désaccord entre les variantes.</p>');
   const uncertain=[...teams.A,...teams.B].filter(name=>collectiveSnapshot().model.player(name).games<10);
   if(uncertain.length) root.insertAdjacentHTML('beforeend','<p class="muted">Les niveaux estimés s’affineront avec les prochains matchs</p>');
 };
@@ -181,6 +182,7 @@ const drawMatchBeforeCollective = drawMatch;
 drawMatch = function() {
   drawMatchBeforeCollective();
   renderModelSource();
+  drawGoalAccounting();
   const panel=$('#matchCompositionPrediction');
   if(matchDraft.A.length&&matchDraft.B.length) panel.innerHTML=threeWayMarkup(collectiveForecast(matchDraft.A,matchDraft.B),{shirtA:$('#shirtA').value,shirtB:$('#shirtB').value});
 };
@@ -205,8 +207,15 @@ renderMatchCard = function(match) {
   if(match.result!=='P') {
     const status=document.createElement('small');
     status.className='match-quality-note';
-    status.textContent=match.statsComplete===true?'Statistiques individuelles validées':match.statsComplete===false?'Statistiques individuelles incomplètes':'Statistiques individuelles à vérifier';
-    template.content.querySelector('.match-details > div')?.append(status);
+    status.textContent=match.statsComplete===true&&['A','B'].every(side=>LeagueStats.teamQuality(match,side).goals)?'Statistiques individuelles validées':match.statsComplete===false?'Statistiques individuelles incomplètes':'Statistiques individuelles à vérifier';
+    const details=template.content.querySelector('.match-details > div');
+    details?.append(status);
+    const accounts=['A','B'].map(side=>({side,...LeagueStats.goalAccounting(match,side)}));
+    if(accounts.some(a=>a.ownGoals>0||a.unassigned!==0)){
+      const note=document.createElement('p');note.className='match-quality-note';
+      note.textContent=accounts.map(a=>'Team '+a.side+' : '+a.assigned+' '+goalWord(a.assigned)+' attribué'+(a.assigned>1?'s':'')+', '+(a.validOwnGoals?a.ownGoals:'?')+' CSC adverse'+(a.ownGoals>1?'s':'')+', '+(a.unassigned>=0?a.unassigned+' '+goalWord(a.unassigned)+' non attribué'+(a.unassigned>1?'s':''):'attribution à vérifier')).join(' · ');
+      details?.append(note);
+    }
   }
   return template.innerHTML;
 };
@@ -233,8 +242,8 @@ function renderCollectiveModelReport() {
   const calibration=report.calibration.filter(bin=>bin.count).map(bin=>'<tr><td>'+Math.round(bin.from*100)+'–'+Math.round(bin.to*100)+' %</td><td>'+bin.count+'</td><td>'+Math.round(bin.expected*100)+' %</td><td>'+Math.round(bin.observed*100)+' %</td></tr>').join('');
   const experts=report.candidates.map(c=>'<article class="expert-card"><b>'+esc(c.id)+' · poids '+Math.round(c.weight*100)+' %</b><p>Régularisation λ = '+c.lambda+' · Brier '+format(c.brier)+'</p><dl>'+LeagueStats.FEATURES.map((name,i)=>'<div><dt>'+esc(name)+'</dt><dd>'+c.coefficients[i].toFixed(3)+'</dd></div>').join('')+'</dl></article>').join('');
   root.innerHTML='<p class="model-source-notice">'+esc(modelSourceText())+'</p><p><b>'+report.matches+' matchs évalués chronologiquement.</b> Chaque pronostic et chaque pondération utilisent seulement les journées précédentes.</p>'+
-    '<div class="table-wrap"><table><thead><tr><th>Modèle</th><th>Brier · plus faible = meilleur</th></tr></thead><tbody><tr><td>Statistiques individuelles + collectives</td><td>'+format(report.brier)+'</td></tr><tr><td>Ancien modèle statistique adapté</td><td>'+format(report.legacyBrier)+'</td></tr><tr><td>Précédent modèle collectif</td><td>'+format(report.previousBrier)+'</td></tr><tr><td>Fréquences historiques A / N / B</td><td>'+format(report.baselineBrier)+'</td></tr><tr><td>Référence symétrique A / B</td><td>'+format(report.symmetricBrier)+'</td></tr></tbody></table></div>'+
-    '<p>'+quality.goalTeams+' / '+quality.teams+' feuilles d’équipe exploitables pour les buts ; '+quality.assistTeams+' / '+quality.teams+' pour les passes. Les feuilles écartées ne valent pas zéro dans les moyennes individuelles.</p>'+
+    '<div class="table-wrap"><table><thead><tr><th>Modèle</th><th>Brier · plus faible = meilleur</th></tr></thead><tbody><tr><td>Statistiques individuelles + collectives</td><td>'+format(report.brier)+'</td></tr><tr><td>Référence statistique sans contexte ajusté</td><td>'+format(report.withoutContextBrier)+'</td></tr><tr><td>Ancien modèle statistique adapté</td><td>'+format(report.legacyBrier)+'</td></tr><tr><td>Précédent modèle collectif</td><td>'+format(report.previousBrier)+'</td></tr><tr><td>Fréquences historiques A / N / B</td><td>'+format(report.baselineBrier)+'</td></tr><tr><td>Référence symétrique A / B</td><td>'+format(report.symmetricBrier)+'</td></tr></tbody></table></div>'+
+    '<p>'+quality.goalTeams+' / '+quality.teams+' feuilles d’équipe exploitables pour les buts ; '+quality.assistTeams+' / '+quality.teams+' pour les passes. '+quality.ownGoals+' CSC renseignés et '+quality.unassignedGoals+' buts restant à attribuer dans cet historique. Les feuilles écartées ne valent pas zéro dans les moyennes individuelles.</p>'+
     '<p>Historique court : ce bilan rétrospectif utilise les données telles qu’elles sont enregistrées aujourd’hui. Il ne constitue pas un test indépendant sur des matchs futurs. Le gain et la calibration devront être confirmés.</p>'+
     '<details><summary>Poids réellement appris et variantes</summary><div class="expert-grid">'+experts+'</div></details>'+
     '<details><summary>Calibration de la victoire A</summary><div class="table-wrap"><table><thead><tr><th>Plage</th><th>Matchs</th><th>Annoncé</th><th>Observé</th></tr></thead><tbody>'+(calibration||'<tr><td colspan="4">Aucun match évaluable.</td></tr>')+'</tbody></table></div></details>';
@@ -258,12 +267,14 @@ const resetMatchBeforeCollective=resetMatch;
 resetMatch=function(){
   resetMatchBeforeCollective();
   $('#matchStatsComplete').value='';$('#matchDurationMinutes').value='';
+  $('#matchOwnGoalsA').value=$('#matchOwnGoalsB').value=0;drawGoalAccounting();
 };
 const editMatchBeforeCollective=editMatch;
 editMatch=function(match){
   editMatchBeforeCollective(match);
   $('#matchStatsComplete').value=match.statsComplete===null||match.statsComplete===undefined?'':String(match.statsComplete);
   $('#matchDurationMinutes').value=match.durationMinutes??'';
+  $('#matchOwnGoalsA').value=match.ownGoalsA??0;$('#matchOwnGoalsB').value=match.ownGoalsB??0;drawGoalAccounting();
 };
 const renderBestFiveBeforeCollective=renderBestFive;
 renderBestFive=function(st){
@@ -286,7 +297,7 @@ openProfile=async function(name){
   // Retirer la probabilité individuelle heuristique, qui ne tient pas compte des équipes.
   $('#playerDetailBody [data-info-key="chance"]')?.closest('.metric')?.remove();
   const note=$('#playerDetailBody .model-note');
-  if(note)note.textContent='La note sur 100 synthétise des statistiques lissées et pondérées par le modèle, pas une probabilité de victoire. Les feuilles individuelles incomplètes ne sont pas assimilées à des performances nulles.';
+  if(note)note.textContent='La note sur 100 synthétise des statistiques lissées et pondérées par le modèle, pas une probabilité de victoire. L’impact collectif est ajusté aux coéquipiers et adversaires. Les feuilles individuelles incomplètes ne sont pas assimilées à des performances nulles.';
   if(mystery()){
     const estimate=$('#playerDetailBody .collective-player-estimate');
     if(estimate)estimate.textContent='Note indicative masquée en mode mystère.';
@@ -315,5 +326,16 @@ const renderPlayerComparisonBeforeStatistics=renderPlayerComparison;
 renderPlayerComparison=function(){
   withCompositionHistory(()=>renderPlayerComparisonBeforeStatistics());
   const method=$('#playerComparison .compare-method');
-  if(method)method.textContent='Le score statistique sur 100 utilise le même modèle que les compositions : résultats, écart de score relatif, parts de buts et de passes, forme récente. Les observations sont lissées et les variantes pondérées selon leurs erreurs passées. '+modelSourceText();
+  if(method)method.textContent='Le score statistique sur 100 utilise le même modèle que les compositions : résultats, écart de score relatif, parts de buts et de passes, forme récente et impact ajusté aux partenaires et adversaires. Les observations sont lissées et les variantes pondérées selon leurs erreurs passées. '+modelSourceText();
 };
+
+function drawGoalAccounting(){
+  const root=$('#matchGoalAccounting');if(!root)return;
+  const goals=Object.fromEntries([...matchDraft.A,...matchDraft.B].map(name=>{const raw=matchDraft.goals?.[name]??0;return [name,raw===''?null:Number(raw)];}));
+  const match={a:matchDraft.A,b:matchDraft.B,goals,scoreA:Number($('#scoreA').value),scoreB:Number($('#scoreB').value),ownGoalsA:Number($('#matchOwnGoalsA').value),ownGoalsB:Number($('#matchOwnGoalsB').value)};
+  root.innerHTML=['A','B'].map(side=>{
+    const a=LeagueStats.goalAccounting(match,side),invalid=!a.validOwnGoals||!a.validValues||a.unassigned<0;
+    return '<p class="goal-accounting-status '+(invalid||a.unassigned>0?'needs-review':'')+'"><b>Team '+side+'</b><span>'+a.assigned+' '+goalWord(a.assigned)+' attribué'+(a.assigned>1?'s':'')+' · '+(a.validOwnGoals?a.ownGoals:'?')+' CSC adverse'+(a.ownGoals>1?'s':'')+'</span><strong>'+(invalid?'Attribution à vérifier':a.unassigned>0?a.unassigned+' '+goalWord(a.unassigned)+' restant'+(a.unassigned>1?'s':'')+' à attribuer':'Tous les buts du score sont expliqués')+'</strong></p>';
+  }).join('');
+}
+for(const selector of ['#matchOwnGoalsA','#matchOwnGoalsB','#scoreA','#scoreB','#matchContributions'])$(selector).addEventListener('input',drawGoalAccounting);

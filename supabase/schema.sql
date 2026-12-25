@@ -23,6 +23,8 @@ create table public.matches (
   motm_id uuid references public.players(id),
   score_a int not null default 0 check (score_a >= 0),
   score_b int not null default 0 check (score_b >= 0),
+  own_goals_a integer not null default 0 check (own_goals_a >= 0),
+  own_goals_b integer not null default 0 check (own_goals_b >= 0),
   youtube_url text,
   stats_complete boolean,
   duration_minutes integer check (duration_minutes is null or duration_minutes between 1 and 300),

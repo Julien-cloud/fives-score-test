@@ -17,6 +17,6 @@ const {JSDOM}=require('jsdom');
     return {snapshotAt:reference.capturedAt,lastMatch:reference.lastMatch,version:LeagueStats.VERSION,method:'Rétrospectif chronologique par journée ; données corrigées actuelles ; pas de test indépendant du développement.',report:snapshot.report,observations:snapshot.observations};
   })()`,context);
   if(process.argv.includes('--write'))fs.writeFileSync(path.join(root,'docs/model-evaluation.json'),JSON.stringify(audit,null,2)+'\n');
-  console.log(JSON.stringify({version:audit.version,matches:audit.report.matches,brier:audit.report.brier,old:audit.report.legacyBrier,previous:audit.report.previousBrier,frequencies:audit.report.baselineBrier,symmetric:audit.report.symmetricBrier,quality:audit.report.quality},null,2));
+  console.log(JSON.stringify({version:audit.version,matches:audit.report.matches,brier:audit.report.brier,withoutContext:audit.report.withoutContextBrier,old:audit.report.legacyBrier,previous:audit.report.previousBrier,frequencies:audit.report.baselineBrier,symmetric:audit.report.symmetricBrier,quality:audit.report.quality},null,2));
   await new Promise(resolve=>setImmediate(resolve));observers.forEach(observer=>observer.disconnect());w.close();
 })().catch(error=>{console.error(error);process.exitCode=1;});
