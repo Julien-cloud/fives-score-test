@@ -210,12 +210,7 @@ renderMatchCard = function(match) {
     status.textContent=match.statsComplete===true&&['A','B'].every(side=>LeagueStats.teamQuality(match,side).goals)?'Statistiques individuelles validées':match.statsComplete===false?'Statistiques individuelles incomplètes':'Statistiques individuelles à vérifier';
     const details=template.content.querySelector('.match-details > div');
     details?.append(status);
-    const accounts=['A','B'].map(side=>({side,...LeagueStats.goalAccounting(match,side)}));
-    if(accounts.some(a=>a.ownGoals>0||a.unassigned!==0)){
-      const note=document.createElement('p');note.className='match-quality-note';
-      note.textContent=accounts.map(a=>'Team '+a.side+' : '+a.assigned+' '+goalWord(a.assigned)+' attribué'+(a.assigned>1?'s':'')+', '+(a.validOwnGoals?a.ownGoals:'?')+' CSC adverse'+(a.ownGoals>1?'s':'')+', '+(a.unassigned>=0?a.unassigned+' '+goalWord(a.unassigned)+' non attribué'+(a.unassigned>1?'s':''):'attribution à vérifier')).join(' · ');
-      details?.append(note);
-    }
+
   }
   return template.innerHTML;
 };
@@ -243,7 +238,7 @@ function renderCollectiveModelReport() {
   const experts=report.candidates.map(c=>'<article class="expert-card"><b>'+esc(c.id)+' · poids '+Math.round(c.weight*100)+' %</b><p>Régularisation λ = '+c.lambda+' · Brier '+format(c.brier)+'</p><dl>'+LeagueStats.FEATURES.map((name,i)=>'<div><dt>'+esc(name)+'</dt><dd>'+c.coefficients[i].toFixed(3)+'</dd></div>').join('')+'</dl></article>').join('');
   root.innerHTML='<p class="model-source-notice">'+esc(modelSourceText())+'</p><p><b>'+report.matches+' matchs évalués chronologiquement.</b> Chaque pronostic et chaque pondération utilisent seulement les journées précédentes.</p>'+
     '<div class="table-wrap"><table><thead><tr><th>Modèle</th><th>Brier · plus faible = meilleur</th></tr></thead><tbody><tr><td>Statistiques individuelles + collectives</td><td>'+format(report.brier)+'</td></tr><tr><td>Référence statistique sans contexte ajusté</td><td>'+format(report.withoutContextBrier)+'</td></tr><tr><td>Ancien modèle statistique adapté</td><td>'+format(report.legacyBrier)+'</td></tr><tr><td>Précédent modèle collectif</td><td>'+format(report.previousBrier)+'</td></tr><tr><td>Fréquences historiques A / N / B</td><td>'+format(report.baselineBrier)+'</td></tr><tr><td>Référence symétrique A / B</td><td>'+format(report.symmetricBrier)+'</td></tr></tbody></table></div>'+
-    '<p>'+quality.goalTeams+' / '+quality.teams+' feuilles d’équipe exploitables pour les buts ; '+quality.assistTeams+' / '+quality.teams+' pour les passes. '+quality.ownGoals+' CSC renseignés et '+quality.unassignedGoals+' buts restant à attribuer dans cet historique. Les feuilles écartées ne valent pas zéro dans les moyennes individuelles.</p>'+
+    '<p>'+quality.goalTeams+' / '+quality.teams+' feuilles d’équipe exploitables pour les buts ; '+quality.assistTeams+' / '+quality.teams+' pour les passes. Les feuilles écartées ne valent pas zéro dans les moyennes individuelles.</p>'+
     '<p>Historique court : ce bilan rétrospectif utilise les données telles qu’elles sont enregistrées aujourd’hui. Il ne constitue pas un test indépendant sur des matchs futurs. Le gain et la calibration devront être confirmés.</p>'+
     '<details><summary>Poids réellement appris et variantes</summary><div class="expert-grid">'+experts+'</div></details>'+
     '<details><summary>Calibration de la victoire A</summary><div class="table-wrap"><table><thead><tr><th>Plage</th><th>Matchs</th><th>Annoncé</th><th>Observé</th></tr></thead><tbody>'+(calibration||'<tr><td colspan="4">Aucun match évaluable.</td></tr>')+'</tbody></table></div></details>';

@@ -65,7 +65,7 @@
     return {goals,assists,score:account.scoringGoals,totalAssists,...account};
   }
   class History{
-    constructor(){this.players=new Map();this.contextRows=[];this.contextCache=null;this.matches=0;this.draws=0;this.winsA=0;this.quality={teams:0,goalTeams:0,assistTeams:0,scoreMatches:0,ownGoals:0,unassignedGoals:0};}
+    constructor(){this.players=new Map();this.contextRows=[];this.contextCache=null;this.matches=0;this.draws=0;this.winsA=0;this.quality={teams:0,goalTeams:0,assistTeams:0,scoreMatches:0};}
     ensure(name){if(!this.players.has(name))this.players.set(name,{games:0,points:0,margin:0,marginGames:0,goals:0,goalGames:0,assists:0,assistGames:0,recent:[],partners:new Set(),opponents:new Set()});return this.players.get(name);}
     context(){if(!this.contextCache)this.contextCache=adjustedContext(this.contextRows,[...this.players.keys()]);return this.contextCache;}
     values(name){const p=this.ensure(name),prior=6;const success=(p.points+prior*.5)/(p.games+prior);
@@ -77,7 +77,7 @@
       const scores=validScores(m);if(scores){this.quality.scoreMatches++;this.contextRows.push(m);}this.contextCache=null;
       for(const side of ['A','B']){
         const names=side==='A'?m.a:m.b,others=side==='A'?m.b:m.a,q=teamQuality(m,side);
-        this.quality.teams++;if(q.validOwnGoals)this.quality.ownGoals+=q.ownGoals;if(Number.isInteger(q.unassigned)&&q.unassigned>0)this.quality.unassignedGoals+=q.unassigned;if(q.goals)this.quality.goalTeams++;if(q.assists)this.quality.assistTeams++;
+        this.quality.teams++;if(q.goals)this.quality.goalTeams++;if(q.assists)this.quality.assistTeams++;
         const success=m.result==='N'?.5:m.result===side?1:0;
         const margin=(side==='A'?m.scoreA-m.scoreB:m.scoreB-m.scoreA)/Math.max(1,m.scoreA+m.scoreB);
         for(const name of names){const p=this.ensure(name);p.games++;p.points+=success;p.recent.push(success);
