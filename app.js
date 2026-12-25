@@ -1580,6 +1580,8 @@ renderMatchCard = function(match) {
 document.querySelectorAll('.brand[href="#accueil"], .footer-brand[href="#accueil"]').forEach(logo => {
   logo.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    clearNavigationFragment();
     activatePage('accueil');
     window.scrollTo({top:0, behavior:'smooth'});
   });
@@ -1610,3 +1612,25 @@ drawMatch = function() {
   drawMatchBeforePreservingMotm();
   motm.value = [...motm.options].some(option => option.value === selected) ? selected : '';
 };
+
+// Défilement interne sans ajouter de fragment à l’URL.
+// Ne pas toucher aux fragments d’authentification traités par Supabase.
+function clearNavigationFragment(){
+  if(!location.hash)return;
+  let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}
+  if(document.getElementById(id)?.closest('.page'))history.replaceState(history.state,'',location.pathname+location.search);
+}
+document.querySelectorAll('.league-summary a[href^="#"]').forEach(link=>{
+  link.addEventListener('click',event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+    const target=document.getElementById(link.getAttribute('href').slice(1));
+    if(!target)return;
+    event.preventDefault();
+    const page=target.closest('.page');
+    if(page&&!page.classList.contains('active'))activatePage(page.id);
+    target.scrollIntoView({behavior:'smooth',block:'start'});
+    clearNavigationFragment();
+  });
+});
+clearNavigationFragment();
+addEventListener('hashchange',clearNavigationFragment);
