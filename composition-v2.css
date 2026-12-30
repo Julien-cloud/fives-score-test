@@ -16,4 +16,7 @@
 .model-source-notice{padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--green2);border-radius:8px;font-size:12px;line-height:1.6;background:var(--white);color:var(--ink)}
 .expert-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.expert-card{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.expert-card dl{font-size:12px}.expert-card dl>div{display:flex;justify-content:space-between;gap:12px}.expert-card dd{margin:0}.expert-card p{font-size:12px!important} @media(max-width:620px){.expert-grid{grid-template-columns:1fr}}
 
-.match-team-own-goals{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink)}.match-team-own-goals label{display:grid;gap:5px;min-width:0}.match-team-own-goals small{font-size:11px;color:var(--muted);line-height:1.5}.match-team-own-goals input{width:80px;flex-shrink:0}
+#matchContributions .match-team-own-goals{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;padding:14px;margin-top:12px;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--ink)}
+#matchContributions .match-team-own-goals label{display:grid;gap:5px;width:100%;min-width:0;margin:0;white-space:normal}
+#matchContributions .match-team-own-goals small{display:block;font-size:12px;font-weight:400;color:var(--muted);line-height:1.5;white-space:normal;overflow-wrap:normal;word-break:normal}
+#matchContributions .match-team-own-goals input{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0;padding:10px 12px;font-size:16px}
