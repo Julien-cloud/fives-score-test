@@ -1304,8 +1304,6 @@ saveMatch=async function(upcoming=false){
         contributions[field][name] = value;
       }
     }
-    const goals = matchDraft[team].reduce((sum, name) => sum + contributions.goals[name], 0);
-    if (!upcoming && goals > (team === 'A' ? scoreA : scoreB)) return toast('Les buts des joueurs dépassent le score de la Team ' + team + '.');
   }
   for (const [name, guest] of Object.entries(matchDraft.externals || {})) {
     guest.goals = contributions.goals[name] ?? guest.goals ?? 0;
@@ -1315,13 +1313,6 @@ saveMatch=async function(upcoming=false){
   const durationText = $('#matchDurationMinutes').value;
   const durationMinutes = durationText === '' ? null : Number(durationText);
   if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 300)) return toast('Indique une durée entière de 1 à 300 minutes.');
-  if (!upcoming && statsComplete === true) {
-    for (const team of ['A','B']) {
-      const teamGoals=matchDraft[team].reduce((sum,name)=>sum+contributions.goals[name],0);
-      const teamAssists=matchDraft[team].reduce((sum,name)=>sum+contributions.assists[name],0);
-      if (teamGoals !== (team === 'A' ? scoreA : scoreB) || teamAssists > teamGoals) return toast('Pour valider les statistiques, attribue tous les buts aux joueurs et au plus une passe par but.');
-    }
-  }
   const sameRoster=edited && ['A','B'].every(team=>JSON.stringify([...(team==='A'?edited.a:edited.b)].sort())===JSON.stringify([...matchDraft[team]].sort()));
   const fullForecast=edited && edited.result!=='P' ? (edited.forecast||null) : sameRoster && recordedForecast(edited) ? edited.forecast : forecastBeforeMatch(matchDraft.A,matchDraft.B,date);
   if (cloud && !matchMetadataReady) return toast('Les champs du nouveau modèle ne sont pas encore disponibles. Recharge la page.');
