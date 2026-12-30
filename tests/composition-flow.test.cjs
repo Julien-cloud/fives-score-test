@@ -70,7 +70,7 @@ test('La référence PROD est isolée du stockage et désactivée sur PROD et le
 test('Édition avec seulement buts et passes : sauvegarde, réouverture et validation',async()=>{
  const a=await app();try{
  assert.equal(a.w.document.querySelectorAll('#matchOwnGoalsA,#matchOwnGoalsB,#matchGoalAccounting').length,0);
- assert.doesNotMatch(a.w.document.querySelector('#ligue-algorithmes').textContent,/CSC/);
+
  a.run(`editMatch(data.matches[0]);$('#scoreA').value=2;$('#scoreB').value=1;$('#matchStatsComplete').value='true';matchDraft.goals=Object.fromEntries(data.players.map(p=>[p.name,['p0','p2','p1'].includes(p.name)?1:0]));matchDraft.assists=Object.fromEntries(data.players.map(p=>[p.name,p.name==='p2'?1:0]));drawMatch();`);
  await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),2);assert.equal(a.run('data.matches[0].assists.p2'),1);
  a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelector('#motm').value,'p2');
@@ -84,5 +84,17 @@ test('Buts et passes ne sont pas contraints par le score, même avec saisie comp
  a.run(`editMatch(data.matches[0]);$('#scoreA').value=1;$('#scoreB').value=0;$('#matchStatsComplete').value='true';matchDraft.goals={p0:2};matchDraft.assists={p0:4};`);
  await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),1);assert.equal(a.run('data.matches[0].goals.p0'),2);assert.equal(a.run('data.matches[0].assists.p0'),4);
  a.run(`editMatch(data.matches[0]);matchDraft.goals.p0=-1;`);await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].goals.p0'),2);assert.match(a.w.document.querySelector('#toast').textContent,/entiers/);
+ }finally{await a.close();}
+});
+
+test('Un CSC global par équipe est conservé sans toucher au score ni aux joueurs',async()=>{
+ const a=await app();try{
+ a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelectorAll('[data-own-goals-team]').length,2);
+ const input=a.w.document.querySelector('[data-own-goals-team="A"]');input.value='2';input.dispatchEvent(new a.w.Event('input',{bubbles:true}));
+ a.run('drawMatch()');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsA').value,'2');
+ const score=a.run('data.matches[0].scoreB');await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].ownGoalsB'),2);assert.equal(a.run('data.matches[0].ownGoalsA'),0);assert.equal(a.run('data.matches[0].scoreB'),score);assert.equal(a.run('data.matches[0].goals.p0'),0);
+ a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsA').value,'2');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsB').value,'0');
+ a.run('matchDraft.ownGoals.A=-1');await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].ownGoalsB'),2);assert.match(a.w.document.querySelector('#toast').textContent,/CSC entier/);
+ a.run('resetMatch();drawMatch()');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsA').value,'0');
  }finally{await a.close();}
 });
