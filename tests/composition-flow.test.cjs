@@ -157,3 +157,21 @@ test('Classement MVP : compteur, tri numérique, valeurs seules colorées et ét
  a.run(`data.matches.forEach(m=>m.motm='');render();`);assert.equal(a.w.document.querySelectorAll('#rankingBody .ranking-mvp-star').length,0);
  }finally{await a.close();}
 });
+
+test('Classement des records : clic joueur, cartes exactes, ex æquo et retour au classement',async()=>{
+ const a=await app();try{
+ a.run('openRecordCardsRanking()');const ranking=a.run('recordCardsTable()');assert.ok(ranking.length>0);
+ const owner=ranking[0];const button=[...a.w.document.querySelectorAll('[data-record-player]')].find(el=>el.dataset.recordPlayer===owner.name);assert.equal(button.tagName,'BUTTON');button.click();
+ const cards=[...a.w.document.querySelectorAll('#rankingPodium [data-open-record]')];assert.equal(cards.length,owner.recordCards);assert.deepEqual(cards.map(el=>el.dataset.openRecord).sort(),Array.from(owner.firstPlaceKeys).sort());assert.match(a.w.document.querySelector('#rankingDialogTitle').textContent,new RegExp(owner.name));
+ assert.ok(cards.every(card=>card.querySelector('.trophy-leader').textContent.includes(owner.name)));const key=cards[0].dataset.openRecord;cards[0].click();assert.equal(a.w.document.querySelectorAll('#rankingPodium [data-record-player]').length,0);assert.ok(a.w.document.querySelector('#rankingPodium .podium-row'));
+ a.run(`openPlayerRecordCards(${JSON.stringify(owner.name)})`);a.w.document.querySelector('[data-back-record-ranking]').click();assert.equal(a.w.document.querySelector('#rankingDialogTitle').textContent,'Classement des records');assert.equal(a.w.document.querySelectorAll('[data-record-player]').length,ranking.length);
+ // Tous les joueurs comptabilisés retrouvent exactement leurs catégories, même premières places partagées.
+ for(const row of ranking){a.run(`openPlayerRecordCards(${JSON.stringify(row.name)})`);assert.equal(a.w.document.querySelectorAll('[data-open-record]').length,row.recordCards);assert.equal(new Set(row.firstPlaceKeys).size,row.recordCards);}
+ }finally{await a.close();}
+});
+test('Cartes de record du duo : chaque membre voit le duo gagnant avec ses deux portraits',async()=>{
+ const a=await app();try{
+ a.run(`data.matches=[...Array.from({length:5},(_,i)=>({id:'t'+i,date:'2026-01-01',result:'A',a:['p0','p1'],b:['p2','p3']})),...['p0','p1'].flatMap(n=>Array.from({length:5},(_,i)=>({id:n+i,date:'2026-01-02',result:'B',a:[n,'p4'],b:['p2','p3']})))];render();openRecordCardsRanking();`);
+ for(const name of ['p0','p1']){a.run(`openPlayerRecordCards('${name}')`);const card=a.w.document.querySelector('[data-open-record="duoBonus"]');assert.ok(card);assert.equal(card.querySelectorAll('.duo-avatar').length,2);assert.match(card.querySelector('h3').textContent,/p0/);assert.match(card.querySelector('h3').textContent,/p1/);}
+ }finally{await a.close();}
+});

@@ -968,17 +968,17 @@ function recordCardsTable(){
     ['points',p=>p.m],['weightedRate',p=>p.m],['goals',p=>p.goals>0],['maxGoals',p=>p.maxGoals>0],['topScorerMatches',p=>p.topScorerMatches>0],
     ['assists',p=>p.assists>0],['maxAssists',p=>p.maxAssists>0],['topAssisterMatches',p=>p.topAssisterMatches>0],['contributions',p=>p.contributions>0],['contributionsPerMatch',p=>p.m&&+p.contributionsPerMatch>0],
     ['maxContributions',p=>p.maxContributions>0],['topOffensiveMatches',p=>p.topOffensiveMatches>0],['unbeaten',p=>p.m],['longestWinStreak',p=>p.longestWinStreak>0],['mvp',p=>p.motm>0],['attendance',p=>p.m],['surpriseScore',p=>p.surpriseScore>0],['upsetWins',p=>p.upsetWins>0],['chameleonRate',p=>p.teammateCount>=5]
-  ],counts=Object.fromEntries(st.map(player=>[player.name,0]));
+  ],records=Object.fromEntries(st.map(player=>[player.name,[]]));
   rules.forEach(([metric,eligible])=>{
     let candidates=st.filter(eligible),leader=sortedPlayers(candidates,metric)[0];
     if(!leader)return;
     let value=metric==='mvp'?leader.motm:metric==='attendance'?leader.m:+leader[metric];
-    candidates.filter(player=>(metric==='mvp'?player.motm:metric==='attendance'?player.m:+player[metric])===value).forEach(player=>counts[player.name]++);
+    candidates.filter(player=>(metric==='mvp'?player.motm:metric==='attendance'?player.m:+player[metric])===value).forEach(player=>records[player.name].push(metric));
   });
-  const duos=sublimeDuos();if(duos.length)new Set(duos.filter(d=>d.duoBonus===duos[0].duoBonus).flatMap(d=>d.duoMembers.map(p=>p.name))).forEach(name=>{if(Object.hasOwn(counts,name))counts[name]++;});
-  return [...st].filter(player=>counts[player.name]>0).sort((a,b)=>counts[b.name]-counts[a.name]||a.name.localeCompare(b.name)).map(player=>({...player,recordCards:counts[player.name]}));
+  const duos=sublimeDuos();if(duos.length)new Set(duos.filter(d=>d.duoBonus===duos[0].duoBonus).flatMap(d=>d.duoMembers.map(p=>p.name))).forEach(name=>{if(Object.hasOwn(records,name))records[name].push('duoBonus');});
+  return [...st].filter(player=>records[player.name].length>0).sort((a,b)=>records[b.name].length-records[a.name].length||a.name.localeCompare(b.name)).map(player=>({...player,recordCards:records[player.name].length,firstPlaceKeys:records[player.name]}));
 }
-function renderRankedCards(ranking, score, describe, maxRank = Infinity) {
+function renderRankedCards(ranking, score, describe, maxRank = Infinity, clickableRecords = false) {
   const groups = [];
   ranking.forEach(player => {
     const value = score(player);
@@ -989,7 +989,7 @@ function renderRankedCards(ranking, score, describe, maxRank = Infinity) {
 
   return groups.filter(group => group.rank <= maxRank).map(({rank, players}) => {
     const medal = ['🥇', '🥈', '🥉'][rank - 1];
-    const cards = players.map(player => `<article class="podium-row${medal ? ' rank-' + rank : ''}"><span class="medal">${medal || rank + '.'}</span>${avatar(player,'mini-avatar')}<div><b>${esc(playerLabel(player))}${player.injured?' 🏥':''}</b><small>${describe(player)}</small></div></article>`).join('');
+    const cards = players.map(player => `<${clickableRecords?'button':'article'} ${clickableRecords?'type="button" data-record-player="'+esc(player.name)+'" aria-label="Voir les cartes de record de '+esc(playerLabel(player))+'"':''} class="podium-row${medal ? ' rank-' + rank : ''}${clickableRecords?' record-player-button':''}"><span class="medal">${medal || rank + '.'}</span>${avatar(player,'mini-avatar')}<div><b>${esc(playerLabel(player))}${player.injured?' 🏥':''}</b><small>${describe(player)}${clickableRecords?' · Voir ses cartes →':''}</small></div></${clickableRecords?'button':'article'}>`).join('');
     if (!medal || players.length === 1) return cards;
     const place = rank === 1 ? '1re place ex æquo' : rank + 'e place ex æquo';
     return `<div role="group" aria-label="${place}"><p class="record-tie-label">${place}</p><div class="record-tie-cards">${cards}</div></div>`;
@@ -1000,9 +1000,33 @@ function openRecordCardsRanking(){
   $('#rankingDialogTitle').textContent='Classement des records';
   $('#rankingDialogExplanation').textContent='Une carte de record est attribuée à chaque joueur en tête d’une des 20 catégories. À nombre égal de cartes, les joueurs partagent la même place.';
   $('#rankingPodium').innerHTML = renderRankedCards(ranking, player => player.recordCards,
-    player => shown(player.recordCards, player.recordCards > 1 ? ' cartes de record' : ' carte de record'));
+    player => shown(player.recordCards, player.recordCards > 1 ? ' cartes de record' : ' carte de record'), Infinity, true);
   $('#rankingDialog').showModal();
 }
+function openPlayerRecordCards(name){
+  const owner=recordCardsTable().find(p=>p.name===name);if(!owner)return;
+  $('#rankingDialogTitle').textContent='Les records de '+playerLabel(owner);
+  $('#rankingDialogExplanation').textContent='Cartes où ce joueur est premier, seul ou ex æquo. Clique sur une carte pour voir son podium.';
+  const grid=document.createElement('div');grid.className='trophy-grid player-record-cards';
+  for(const key of owner.firstPlaceKeys){
+    const source=[...$('#trophyGrid').querySelectorAll('[data-ranking]')].find(card=>card.dataset.ranking===key);if(!source)continue;
+    const card=source.cloneNode(true);card.removeAttribute('data-ranking');card.dataset.openRecord=key;
+    let displayed=owner;
+    if(key==='duoBonus'){
+      const duos=sublimeDuos();displayed=duos.find(d=>d.duoBonus===duos[0]?.duoBonus&&d.duoMembers.some(p=>p.name===name))||owner;
+    }
+    card.querySelector('.trophy-leader').innerHTML=avatar(displayed,'trophy-avatar')+'<h3>'+esc(playerLabel(displayed))+'</h3>';
+    card.querySelector('.trophy-action').textContent='Voir le podium →';
+    grid.append(card);
+  }
+  $('#rankingPodium').innerHTML='<button class="secondary compact" type="button" data-back-record-ranking>← Retour au classement des records</button><div class="player-record-owner">'+avatar(owner,'mini-avatar')+'<b>'+esc(playerLabel(owner))+'</b><span>'+shown(owner.recordCards,owner.recordCards>1?' cartes de record':' carte de record')+'</span></div>';
+  $('#rankingPodium').append(grid);
+}
+$('#rankingPodium').addEventListener('click',event=>{
+  const owner=event.target.closest('[data-record-player]');if(owner){openPlayerRecordCards(owner.dataset.recordPlayer);return;}
+  if(event.target.closest('[data-back-record-ranking]')){openRecordCardsRanking();return;}
+  const card=event.target.closest('[data-open-record]');if(card){const source=[...$('#trophyGrid').querySelectorAll('[data-ranking]')].find(item=>item.dataset.ranking===card.dataset.openRecord);source?.click();}
+});
 function decorateRecordCardsLeader(){
   let leader=$('#heroStats .record-holder-stat');
   if(!leader)return;
