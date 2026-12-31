@@ -128,3 +128,19 @@ test('Résumé : pluriel des passes, couleurs des maillots, invités et CSC comm
  assert.ok(result.texts.some(t=>t.text.includes('Invité')));assert.ok(result.texts.some(t=>t.text==='2 ⚽ · 1 🎯'&&t.color===result.colors.A));
  }finally{await a.close();}
 });
+
+test('Duo : comparaison à chacun séparément, seuils, nuls et matchs à venir',async()=>{
+ const a=await app();try{
+ const r=a.run(`(()=>{const players=[{name:'a'},{name:'b'}];const together=Array.from({length:5},(_,i)=>({id:'t'+i,result:'A',a:['a','b'],b:['x','y']}));const separate=players.flatMap(p=>Array.from({length:5},(_,i)=>({id:p.name+i,result:'B',a:[p.name,'x'],b:['y','z']})));const matches=[...together,...separate,{result:'P',a:['a','b'],b:['x','y']}];return {eligible:sublimeDuos(players,matches),short:sublimeDuos(players,matches.slice(1)),insufficient:sublimeDuos(players,matches.filter(m=>m.id!=='b0')),draw:sublimeDuos(players,matches.map(m=>m.id==='t0'?{...m,result:'N'}:m)),opponents:sublimeDuos(players,[...together,...Array.from({length:5},()=>({result:'A',a:['a','x'],b:['b','y']}))]),none:sublimeDuos(players,matches.map(m=>({...m,result:'N'})))};})()`);
+ assert.equal(r.eligible.length,1);const duo=r.eligible[0];assert.equal(duo.games,5);assert.equal(duo.duoBonus,100);assert.equal(duo.separateRate,0);assert.equal(duo.separate[0].games,5);assert.equal(r.short.length,0);assert.equal(r.insufficient.length,0);assert.equal(r.draw[0].duoBonus,80);assert.equal(r.opponents[0].duoBonus,50);assert.equal(r.none.length,0);
+ }finally{await a.close();}
+});
+test('Carte duo et podium : deux portraits, rangs et ex æquo comme les autres cartes',async()=>{
+ const a=await app();try{
+ a.run(`data.matches=[...Array.from({length:5},(_,i)=>({id:'t'+i,date:'2026-01-01',result:'A',a:['p0','p1'],b:['p2','p3']})),...['p0','p1'].flatMap(n=>Array.from({length:5},(_,i)=>({id:n+i,date:'2026-01-02',result:'B',a:[n,'p4'],b:['p2','p3']})))];render();`);
+ assert.equal(a.w.document.querySelector('[data-ranking="hatTricks"]'),null);const card=a.w.document.querySelector('[data-ranking="duoBonus"]');assert.ok(card);assert.equal(card.querySelectorAll('.duo-avatar').length,2);card.click();assert.equal(a.w.document.querySelector('#rankingDialogTitle').textContent,'Le duo qui se sublime');assert.match(a.w.document.querySelector('#rankingDialogExplanation').textContent,/Minimum de 5 matchs/);assert.equal(a.w.document.querySelector('#rankingPodium .duo-avatars').children.length,2);
+ const html=a.run(`(()=>{const d=sublimeDuos()[0];return renderRankedCards([d,{...d,name:'autre duo'},{...d,name:'deuxième',duoBonus:50},{...d,name:'troisième',duoBonus:25},{...d,name:'quatrième',duoBonus:10}],d=>d.duoBonus,duoDescription,3);})()`);
+ const box=a.w.document.createElement('div');box.innerHTML=html;assert.equal(box.querySelectorAll('.rank-1').length,2);assert.equal(box.querySelectorAll('.rank-2').length,1);assert.equal(box.querySelectorAll('.rank-3').length,1);assert.equal(box.querySelectorAll('.podium-row').length,4);assert.match(box.textContent,/ex æquo/);
+ const counts=a.run('recordCardsTable()');assert.ok(counts.some(p=>p.name==='p0'));assert.ok(counts.some(p=>p.name==='p1'));
+ }finally{await a.close();}
+});
