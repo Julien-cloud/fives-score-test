@@ -144,3 +144,16 @@ test('Carte duo et podium : deux portraits, rangs et ex æquo comme les autres c
  const counts=a.run('recordCardsTable()');assert.ok(counts.some(p=>p.name==='p0'));assert.ok(counts.some(p=>p.name==='p1'));
  }finally{await a.close();}
 });
+
+test('Classement MVP : compteur, tri numérique, valeurs seules colorées et étoiles des ex æquo',async()=>{
+ const a=await app();try{
+ a.run(`data.matches[0].motm='p3';render();`);
+ assert.equal(a.w.document.querySelectorAll('.ranking-mvp-header').length,1);assert.equal(a.w.document.querySelectorAll('#rankingBody tr')[0].children.length,13);
+ const red=a.w.document.querySelector('#rankingBody .mvp-leader'),yellow=a.w.document.querySelector('#rankingBody .mvp-awarded');assert.match(red.closest('tr').textContent,/p2/);assert.match(yellow.closest('tr').textContent,/p3/);
+ const select=a.w.document.querySelector('#rankingSort');assert.equal(select.querySelector('option[value="mvp"]').textContent,'MVP');select.value='mvp';select.dispatchEvent(new a.w.Event('change'));
+ assert.match(a.w.document.querySelector('#rankingBody tr:first-child .namecell').textContent,/p2/);assert.equal(a.w.document.querySelector('#rankingBody tr:first-child .mvp-count b').textContent,'5');assert.equal(a.w.document.querySelector('.ranking-mvp-header').getAttribute('aria-sort'),'descending');assert.equal(a.w.document.querySelectorAll('#rankingBody td.ranking-mvp').length,0);assert.equal(a.w.document.querySelectorAll('#rankingBody .ranking-mvp').length,10);
+ a.run(`data.matches.forEach((m,i)=>m.motm=i<3?'p2':'p3');render();`);assert.equal(a.w.document.querySelectorAll('#rankingBody .mvp-leader').length,2);assert.equal(a.w.document.querySelectorAll('#rankingBody .mvp-awarded').length,0);
+ select.value='diff';select.dispatchEvent(new a.w.Event('change'));assert.equal(a.w.document.querySelector('.ranking-mvp-header').hasAttribute('aria-sort'),false);assert.equal(a.w.document.querySelectorAll('#rankingBody .ranking-mvp').length,0);
+ a.run(`data.matches.forEach(m=>m.motm='');render();`);assert.equal(a.w.document.querySelectorAll('#rankingBody .ranking-mvp-star').length,0);
+ }finally{await a.close();}
+});
