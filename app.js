@@ -1314,10 +1314,8 @@ saveMatch=async function(upcoming=false){
     guest.goals = contributions.goals[name] ?? guest.goals ?? 0;
     guest.assists = contributions.assists[name] ?? guest.assists ?? 0;
   }
-  const statsComplete = $('#matchStatsComplete').value === '' ? null : $('#matchStatsComplete').value === 'true';
-  const durationText = $('#matchDurationMinutes').value;
-  const durationMinutes = durationText === '' ? null : Number(durationText);
-  if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 300)) return toast('Indique une durée entière de 1 à 300 minutes.');
+  const statsComplete = edited?.statsComplete ?? null;
+  const durationMinutes = edited?.durationMinutes ?? null;
   const sameRoster=edited && ['A','B'].every(team=>JSON.stringify([...(team==='A'?edited.a:edited.b)].sort())===JSON.stringify([...matchDraft[team]].sort()));
   const fullForecast=edited && edited.result!=='P' ? (edited.forecast||null) : sameRoster && recordedForecast(edited) ? edited.forecast : forecastBeforeMatch(matchDraft.A,matchDraft.B,date);
   if (cloud && !matchMetadataReady) return toast('Les champs du nouveau modèle ne sont pas encore disponibles. Recharge la page.');

@@ -203,14 +203,6 @@ renderMatchCard = function(match) {
     if(badge) odds.append(badge);
     if(payment) odds.append(payment);
   }
-  if(match.result!=='P') {
-    const status=document.createElement('small');
-    status.className='match-quality-note';
-    status.textContent=match.statsComplete===true&&['A','B'].every(side=>LeagueStats.teamQuality(match,side).goals)?'Statistiques individuelles validées':match.statsComplete===false?'Statistiques individuelles incomplètes':'Statistiques individuelles à vérifier';
-    const details=template.content.querySelector('.match-details > div');
-    details?.append(status);
-
-  }
   return template.innerHTML;
 };
 
@@ -256,18 +248,6 @@ openProfile = async function(name) {
     '<p class="collective-player-estimate"><b>Note statistique '+Math.round(LeagueRating.displayScore(estimate.mean))+'/100</b> · '+estimate.games+' matchs · '+estimate.individualGames+' feuilles de buts exploitables · '+estimate.partners+' coéquipiers et '+estimate.opponents+' adversaires différents'+(productionReference()?' · historique de production':'')+'</p>');
 };
 
-// Conserver les métadonnées pendant les changements de mode et de joueurs.
-const resetMatchBeforeCollective=resetMatch;
-resetMatch=function(){
-  resetMatchBeforeCollective();
-  $('#matchStatsComplete').value='';$('#matchDurationMinutes').value='';
-};
-const editMatchBeforeCollective=editMatch;
-editMatch=function(match){
-  editMatchBeforeCollective(match);
-  $('#matchStatsComplete').value=match.statsComplete===null||match.statsComplete===undefined?'':String(match.statsComplete);
-  $('#matchDurationMinutes').value=match.durationMinutes??'';
-};
 const renderBestFiveBeforeCollective=renderBestFive;
 renderBestFive=function(st){
   if(productionReference())st=withCompositionHistory(()=>stats());

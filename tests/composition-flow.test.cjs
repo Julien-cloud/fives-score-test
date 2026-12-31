@@ -23,7 +23,7 @@ test('Tous les modes ont une carte par joueur, gardiens séparés et niveau ind�
 test('Édition conserve MVP et qualité ; sauvegarde indépendante du score et sans équipes',async()=>{
  const a=await app();try{
   a.run(`data.matches[0].statsComplete=true;data.matches[0].durationMinutes=60;editMatch(data.matches[0]);drawMatch();`);
-  assert.equal(a.w.document.querySelector('#motm').value,'p2');assert.equal(a.w.document.querySelector('#matchStatsComplete').value,'true');assert.equal(a.w.document.querySelector('#matchDurationMinutes').value,'60');
+  assert.equal(a.w.document.querySelector('#motm').value,'p2');assert.equal(a.w.document.querySelectorAll('#matchStatsComplete,#matchDurationMinutes').length,0);assert.doesNotMatch(a.run('renderMatchCard(data.matches[0])'),/Statistiques individuelles (à vérifier|validées|incomplètes)/);
   const n=a.run('data.matches.length');await a.run('saveMatch(false)');assert.equal(a.run('data.matches.length'),n);assert.equal(a.run('data.matches[0].statsComplete'),true);assert.equal(a.w.document.querySelector('#matchDialog').open,false);
   a.run(`resetMatch();$('#matchDate').value=today();`);await a.run('saveMatch(true)');assert.equal(a.run('data.matches.length'),n+1);assert.equal(a.run('data.matches.at(-1).result'),'P');assert.equal(a.run('data.matches.at(-1).forecast'),null);
  }finally{await a.close();}
@@ -71,17 +71,17 @@ test('Édition avec seulement buts et passes : sauvegarde, réouverture et valid
  const a=await app();try{
  assert.equal(a.w.document.querySelectorAll('#matchOwnGoalsA,#matchOwnGoalsB,#matchGoalAccounting').length,0);
 
- a.run(`editMatch(data.matches[0]);$('#scoreA').value=2;$('#scoreB').value=1;$('#matchStatsComplete').value='true';matchDraft.goals=Object.fromEntries(data.players.map(p=>[p.name,['p0','p2','p1'].includes(p.name)?1:0]));matchDraft.assists=Object.fromEntries(data.players.map(p=>[p.name,p.name==='p2'?1:0]));drawMatch();`);
+ a.run(`editMatch(data.matches[0]);$('#scoreA').value=2;$('#scoreB').value=1;matchDraft.goals=Object.fromEntries(data.players.map(p=>[p.name,['p0','p2','p1'].includes(p.name)?1:0]));matchDraft.assists=Object.fromEntries(data.players.map(p=>[p.name,p.name==='p2'?1:0]));drawMatch();`);
  await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),2);assert.equal(a.run('data.matches[0].assists.p2'),1);
  a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelector('#motm').value,'p2');
  a.run(`$('#scoreA').value=3;`);await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),3);
- a.run(`$('#matchStatsComplete').value='false';`);await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),3);assert.equal(a.run(`LeagueStats.teamQuality(data.matches[0],'A').goals`),false);
+ await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),3);assert.equal(a.run(`LeagueStats.teamQuality(data.matches[0],'A').goals`),false);
  }finally{await a.close();}
 });
 
 test('Buts et passes ne sont pas contraints par le score, même avec saisie complète',async()=>{
  const a=await app();try{
- a.run(`editMatch(data.matches[0]);$('#scoreA').value=1;$('#scoreB').value=0;$('#matchStatsComplete').value='true';matchDraft.goals={p0:2};matchDraft.assists={p0:4};`);
+ a.run(`data.matches[0].statsComplete=true;editMatch(data.matches[0]);$('#scoreA').value=1;$('#scoreB').value=0;matchDraft.goals={p0:2};matchDraft.assists={p0:4};`);
  await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].scoreA'),1);assert.equal(a.run('data.matches[0].goals.p0'),2);assert.equal(a.run('data.matches[0].assists.p0'),4);
  a.run(`editMatch(data.matches[0]);matchDraft.goals.p0=-1;`);await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].goals.p0'),2);assert.match(a.w.document.querySelector('#toast').textContent,/entiers/);
  }finally{await a.close();}
