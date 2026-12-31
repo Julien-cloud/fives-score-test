@@ -111,8 +111,20 @@ test('Connexion Safari par mot de passe : compte autorisé, erreurs et session',
 test('Définition du mot de passe réservée à une session admin et confirmation requise',async()=>{
  const a=await app();try{
  a.run(`cloud=true;user={email:'juliencannoux@yahoo.com'};window.passwordUpdates=0;db={auth:{updateUser:async()=>{passwordUpdates++;return {error:null}}}};$('#settingsBtn').click();`);
+ assert.equal(a.w.document.querySelector('.admin-password-drawer').open,false);a.w.document.querySelector('.admin-password-drawer').open=true;
  a.w.document.querySelector('#adminPasswordValue').value='test-only-password';a.w.document.querySelector('#adminPasswordConfirm').value='different';a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(a.run('passwordUpdates'),0);
  a.w.document.querySelector('#adminPasswordConfirm').value='test-only-password';a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(a.run('passwordUpdates'),1);assert.match(a.w.document.querySelector('#adminPasswordStatus').textContent,/Mot de passe enregistré/);
  a.run(`user={email:'visitor@example.invalid'};$('#settingsBtn').click();`);assert.equal(a.w.document.querySelector('#adminPasswordForm'),null);
+ }finally{await a.close();}
+});
+
+test('Résumé : pluriel des passes, couleurs des maillots, invités et CSC commis par équipe',async()=>{
+ const a=await app();try{
+ assert.match(a.run(`matchStatLeaders({...data.matches[0],assists:{p0:2}})`),/2 passes dé\./);
+ assert.match(a.run(`matchStatLeaders({...data.matches[0],assists:{p0:1}})`),/1 passe dé\./);
+ const result=a.run(`(()=>{const texts=[],fills=[];const ctx={beginPath(){},roundRect(){},fill(){fills.push(this.fillStyle)},fillText(text,x,y,maxWidth){texts.push({text,color:this.fillStyle,x,y,maxWidth})}};const m={...data.matches[0],shirtA:'vert',shirtB:'violet',ownGoalsA:1,ownGoalsB:3,externalPlayers:{guest:{name:'Invité',team:'A',goals:2,assists:1,external:true}}};drawShareTeam(ctx,m,m.a,'A',50,320,475);drawShareTeam(ctx,m,m.b,'B',555,320,475);return {texts,fills,colors:predictionColors(m)};})()`);
+ assert.equal(result.fills[0],result.colors.A);assert.ok(result.fills.includes(result.colors.B));
+ assert.ok(result.texts.some(t=>t.text==='CSC commis · 3'&&t.x===90&&t.color===result.colors.A));assert.ok(result.texts.some(t=>t.text==='CSC commis · 1'&&t.x===595&&t.color===result.colors.B));
+ assert.ok(result.texts.some(t=>t.text.includes('Invité')));assert.ok(result.texts.some(t=>t.text==='2 ⚽ · 1 🎯'&&t.color===result.colors.A));
  }finally{await a.close();}
 });

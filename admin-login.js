@@ -5,8 +5,8 @@ $('#settingsBtn').addEventListener('click',()=>{
   const panel=$('#accountPanel');
   const connected=!!user;
   if(connected&&!isAdminEmail(user.email))return;
-  panel.insertAdjacentHTML('beforeend',`<form id="adminPasswordForm" class="admin-password-form">
-    <h3>${connected?'Définir ou changer mon mot de passe':'Connexion avec mot de passe'}</h3>
+  panel.insertAdjacentHTML('beforeend',`${connected?'<details class="admin-password-drawer"><summary>Définir ou changer mon mot de passe</summary>':''}<form id="adminPasswordForm" class="admin-password-form">
+    ${connected?'':'<h3>Connexion avec mot de passe</h3>'}
     <p class="muted">${connected?'Définis un mot de passe pour te connecter directement dans Safari ou un autre navigateur.':'Première connexion ? Utilise le lien email, puis définis ton mot de passe depuis les paramètres de la session connectée.'}</p>
     <label>E-mail<input id="adminPasswordEmail" type="email" autocomplete="username" required ${connected?'readonly':''} value="${esc(connected?user.email:'')}"></label>
     <label>Mot de passe<input id="adminPasswordValue" type="password" autocomplete="${connected?'new-password':'current-password'}" ${connected?'minlength="12"':''} required></label>
@@ -14,7 +14,7 @@ $('#settingsBtn').addEventListener('click',()=>{
     <button class="primary wide" type="submit">${connected?'Enregistrer mon mot de passe':'Me connecter dans ce navigateur'}</button>
     <p id="adminPasswordStatus" role="status" aria-live="polite"></p>
     <p class="muted">Sur Safari, utilise un onglet normal. La connexion est conservée dans ce navigateur, jusqu’à déconnexion, expiration de la session ou suppression des données du site.</p>
-  </form>`);
+  </form>${connected?'</details>':''}`);
   const form=$('#adminPasswordForm'),status=$('#adminPasswordStatus');
   let busy=false;
   form.addEventListener('submit',async event=>{
