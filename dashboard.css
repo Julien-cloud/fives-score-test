@@ -75,10 +75,6 @@ html[data-theme="dark"] .mode.active { background:#244332; color:#dff6e7; }
 .ranking-filter select[data-metric="goals"] { background:#ffebe8; color:#b43a31; border-color:#efbbb5; }
 .ranking-filter select[data-metric="assists"] { background:#e8f1ff; color:#245fa8; border-color:#b8cfed; }
 .ranking-filter select[data-metric="rate"] { background:#f1e9fb; color:#7350a1; border-color:#d3c0e9; }
-#rankingSort option[value="points"] { color:#0b5137; }
-#rankingSort option[value="goals"] { color:#b43a31; }
-#rankingSort option[value="assists"] { color:#245fa8; }
-#rankingSort option[value="rate"] { color:#7350a1; }
 .match-schedule-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media(max-width:520px){.match-schedule-fields{grid-template-columns:1fr}}
 html[data-theme="dark"] .player.player-injured { background:#35201f; border-color:#85504c; }
