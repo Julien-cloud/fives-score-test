@@ -5,7 +5,7 @@ async function app(){
  const root=path.join(__dirname,'..');const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://test.invalid/',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;const observers=[];const Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(cb){super(cb);observers.push(this)}};w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addEventListener(){}});w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
  const context=dom.getInternalVMContext();const run=code=>vm.runInContext(code,context);
- for(const name of ['admin-emails.js','league-rating.js','stats-predictor.js','production-reference.js','app.js','composition-v2.js'])run(fs.readFileSync(path.join(root,name),'utf8'));
+ for(const name of ['admin-emails.js','league-rating.js','stats-predictor.js','production-reference.js','app.js','composition-v2.js','admin-login.js'])run(fs.readFileSync(path.join(root,name),'utf8'));
  run(`admin=()=>true; data.players=Array.from({length:10},(_,i)=>({id:'id'+i,name:'p'+i,active:true,position:i<2?'gardien':i<5?'defense':i<7?'milieu':'attaque'}));data.matches=Array.from({length:6},(_,i)=>({id:'m'+i,date:'2026-01-0'+(i+1),result:i%2?'A':'B',a:['p0','p2','p4','p6','p8'],b:['p1','p3','p5','p7','p9'],scoreA:i%2?2:1,scoreB:i%2?1:2,goals:{},assists:{},motm:'p2'}));render();`);
  await new Promise(resolve=>setImmediate(resolve));
  return {w,run,close:async()=>{await new Promise(resolve=>setImmediate(resolve));observers.forEach(observer=>observer.disconnect());w.close();}};
@@ -96,5 +96,23 @@ test('Un CSC global par équipe est conservé sans toucher au score ni aux joueu
  a.run('editMatch(data.matches[0]);drawMatch()');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsA').value,'2');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsB').value,'0');
  a.run('matchDraft.ownGoals.A=-1');await a.run('saveMatch(false)');assert.equal(a.run('data.matches[0].ownGoalsB'),2);assert.match(a.w.document.querySelector('#toast').textContent,/CSC entier/);
  a.run('resetMatch();drawMatch()');assert.equal(a.w.document.querySelector('#matchTeamOwnGoalsA').value,'0');
+ }finally{await a.close();}
+});
+
+test('Connexion Safari par mot de passe : compte autorisé, erreurs et session',async()=>{
+ const a=await app();try{
+ a.run(`cloud=true;user=null;window.authCalls=[];db={auth:{signInWithPassword:async credentials=>{authCalls.push(credentials.email);return {data:{session:{user:{email:credentials.email}}},error:null}}}};$('#settingsBtn').click();`);
+ a.w.document.querySelector('#adminPasswordEmail').value='juliencannoux@yahoo.com';a.w.document.querySelector('#adminPasswordValue').value='test-only-password';
+ a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setImmediate(r));
+ assert.equal(a.run('user.email'),'juliencannoux@yahoo.com');assert.equal(a.w.document.querySelector('#adminPasswordValue').value,'');
+ a.run(`user=null;db.auth.signInWithPassword=async()=>({error:{message:'invalid'}});$('#settingsBtn').click();`);a.w.document.querySelector('#adminPasswordEmail').value='juliencannoux@yahoo.com';a.w.document.querySelector('#adminPasswordValue').value='wrong';a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(a.run('user'),null);assert.match(a.w.document.querySelector('#adminPasswordStatus').textContent,/Connexion impossible/);
+ }finally{await a.close();}
+});
+test('Définition du mot de passe réservée à une session admin et confirmation requise',async()=>{
+ const a=await app();try{
+ a.run(`cloud=true;user={email:'juliencannoux@yahoo.com'};window.passwordUpdates=0;db={auth:{updateUser:async()=>{passwordUpdates++;return {error:null}}}};$('#settingsBtn').click();`);
+ a.w.document.querySelector('#adminPasswordValue').value='test-only-password';a.w.document.querySelector('#adminPasswordConfirm').value='different';a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(a.run('passwordUpdates'),0);
+ a.w.document.querySelector('#adminPasswordConfirm').value='test-only-password';a.w.document.querySelector('#adminPasswordForm').dispatchEvent(new a.w.Event('submit',{cancelable:true}));await new Promise(r=>setImmediate(r));assert.equal(a.run('passwordUpdates'),1);assert.match(a.w.document.querySelector('#adminPasswordStatus').textContent,/Mot de passe enregistré/);
+ a.run(`user={email:'visitor@example.invalid'};$('#settingsBtn').click();`);assert.equal(a.w.document.querySelector('#adminPasswordForm'),null);
  }finally{await a.close();}
 });

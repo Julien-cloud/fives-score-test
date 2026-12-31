@@ -20,3 +20,5 @@
 #matchContributions .match-team-own-goals label{display:grid;gap:5px;width:100%;min-width:0;margin:0;white-space:normal}
 #matchContributions .match-team-own-goals small{display:block;font-size:12px;font-weight:400;color:var(--muted);line-height:1.5;white-space:normal;overflow-wrap:normal;word-break:normal}
 #matchContributions .match-team-own-goals input{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0;padding:10px 12px;font-size:16px}
+
+#accountPanel .admin-password-form{display:grid;gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}#accountPanel .admin-password-form h3,#accountPanel .admin-password-form p{margin:0}#accountPanel .admin-password-form label{display:grid;gap:6px;min-width:0}#accountPanel .admin-password-form input{box-sizing:border-box;width:100%;min-width:0;font-size:16px}#adminPasswordStatus{font-size:13px;line-height:1.5}
